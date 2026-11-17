@@ -40,7 +40,6 @@ RELEASES = {
 
 BUILTIN_RELEASES = dict(RELEASES)
 
-# Remote catalog: edit catalog.json in the repo to add versions/mods/changelog.
 CATALOG_URL = os.environ.get(
     "RIGBY_CATALOG_URL",
     "https://raw.githubusercontent.com/pileton/rigby-launcher/main/catalog.json",
@@ -107,16 +106,9 @@ def _http_session():
     return _HTTP_SESSION
 
 def _http_get(url, **kwargs):
-    """requests.get on the shared retrying session (small JSON calls)."""
     return _http_session().get(url, **kwargs)
 
 def _download(url, dest_path):
-    """Download url -> dest_path robustly.
-
-    Tries the retrying requests session first. If the connection times out or is
-    refused (python-requests intermittently cannot reach github.com while curl
-    can), fall back to curl with its own retries. Returns (ok, message).
-    """
     try:
         resp = _http_get(url, stream=True, timeout=(15, 180))
         resp.raise_for_status()
@@ -195,8 +187,6 @@ BUILTIN_MODS = [dict(m) for m in MODS]
 
 
 def _proxy_image(url):
-    """Register a remote image for the /api/icon disk-cache route and return
-    its same-origin URL, so avatars load reliably and are cached like mod icons."""
     if not url or url.startswith("/api/"):
         return url or ""
     _h = _icon_hash(url)
@@ -205,12 +195,6 @@ def _proxy_image(url):
 
 
 def _itch_profile(token):
-    """Return the itch.io user behind an OAuth token ({} on failure).
-
-    The legacy /api/1/key/me endpoint no longer returns profile fields, so use
-    the current https://api.itch.io/profile endpoint (Bearer) — it includes
-    cover_url (the account's profile picture) when one is set. The legacy
-    endpoint stays as a fallback for tokens it still serves."""
     for url, headers in (
         ("https://api.itch.io/profile", {"Authorization": "Bearer " + token}),
         ("https://itch.io/api/1/key/me", {"Authorization": token}),
@@ -228,7 +212,6 @@ def _itch_profile(token):
 
 
 def _prefetch_icons():
-    """Warm the icon cache in a background thread so the first Mods open is instant."""
     try:
         os.makedirs(ICON_CACHE_DIR, exist_ok=True)
         for h, src in list(ICON_URLS.items()):
@@ -327,7 +310,6 @@ def _apply_catalog(data):
     if selected_version not in RELEASES:
         selected_version = next(iter(RELEASES), "18I")
 
-    # Rebuild from built-ins so removed catalog entries disappear.
     MODS[:] = [dict(m) for m in BUILTIN_MODS]
     mods = data.get("mods", [])
     if isinstance(mods, list):
@@ -446,10 +428,6 @@ BROWSE_STATE = {"busy": False, "done": False, "dir": "", "unavailable": False}
 
 
 def pick_directory():
-    """Open the first available native folder picker.
-
-    Returns (ran, path): ran=False when no picker could be started at all;
-    ran=True with an empty path means the user cancelled the dialog."""
     pickers = [
         ["zenity", "--file-selection", "--directory", "--title=Select Directory"],
         ["kdialog", "--getexistingdirectory", "--title=Select Directory"],
@@ -469,7 +447,6 @@ def pick_directory():
 
 
 def _browse_worker():
-    """Run the picker off the request thread and persist the choice."""
     try:
         ran, path = pick_directory()
         if path:
@@ -642,14 +619,12 @@ def _proc_text(pid, name, limit=2_000_000):
 
 
 def _looks_like_game_process(pid, args):
-    """True when the process names itself as the game or maps game files."""
     low = args.lower()
     if not ("among us" in low or "amongus.exe" in low or "amogus" in low):
         return False
     comm = _proc_text(pid, "comm", 256)
     if "among us" in comm or "amongus" in comm or "amogus" in comm:
         return True
-    # Stream maps instead of truncating: Unity/IL2CPP maps can exceed 2 MB.
     markers = (b"gameassembly.dll", b"unityplayer.dll", b"among us_data", b"among\\040us_data")
     try:
         with open("/proc/%d/maps" % pid, "rb") as f:
@@ -663,7 +638,6 @@ def _looks_like_game_process(pid, args):
 
 
 def _au_game_procs(strict=False):
-    """Return [(pid, cpu_pct, rss_bytes, args)] for Among Us processes."""
     if os.name == "nt":
         return []
     try:
@@ -695,7 +669,6 @@ def _au_game_procs(strict=False):
 
 _last_launch_ts = 0.0
 
-# Launch verification: /api/launch starts this worker, the UI polls its status.
 LAUNCH_VERIFY_TIMEOUT = float(os.environ.get("RIGBY_LAUNCH_TIMEOUT", "45"))
 LAUNCH_LOG_DIR = os.path.join(DATA_DIR, "logs")
 LAUNCH_STATE = {
