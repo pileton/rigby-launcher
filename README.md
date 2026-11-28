@@ -118,14 +118,14 @@ Or download the pre-built executable from Releases.
 Itch.io tokens are **encrypted at rest** in `settings.json` with authenticated
 encryption (AES-GCM, with a pure-stdlib fallback). The key is kept in a separate
 `0600` file under the launcher data directory and is also mirrored to the OS
-keyring when one is available — base64 is only used to write the ciphertext in
+keyring when one is available base64 is only used to write the ciphertext in
 JSON, it is not the encryption. Tokens are no longer included in the launcher's
 local API responses, and account actions use opaque IDs instead of tokens.
 
 Among Us itself needs the token as plaintext in its AppData `itch` file, so the
 launcher still writes that one copy, with `0600` permissions. This protects
 against casual file inspection and config-scraping malware; it is **not** an OS
-sandbox — a process running as your user that can read the key file could still
+sandbox a process running as your user that can read the key file could still
 decrypt the stored tokens. Keep your account session private and remove accounts
 you no longer use.
 
