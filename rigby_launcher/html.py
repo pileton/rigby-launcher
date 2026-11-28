@@ -132,7 +132,7 @@ html, body {
   -moz-user-select: none;
 }
 
-#titlebar { display: flex; align-items: center; height: 52px; padding: 0 20px; background: rgba(0,0,0,0.4); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border-bottom: 1px solid rgba(255,255,255,0.04); flex-shrink: 0; }
+#titlebar { position: relative; z-index: 10000; display: flex; align-items: center; height: 52px; padding: 0 20px; background: rgba(0,0,0,0.4); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border-bottom: 1px solid rgba(255,255,255,0.04); flex-shrink: 0; }
 .title-icon:hover { color: var(--text) !important; }
 #spacer { flex: 1; }
 
@@ -347,6 +347,59 @@ html, body {
 #fixer-title { font-size: 18px; font-weight: 600; margin-bottom: 6px; }
 #fixer-sub { font-size: 13px; color: var(--placeholder); }
 
+.fixer-account {
+  border-top: 1px solid var(--element-border);
+  margin-top: 10px; padding-top: 10px;
+}
+.fixer-au { font-size: 13px; color: var(--text); }
+.fixer-merged { font-size: 12px; color: var(--toggle); margin-top: 3px; }
+.fixer-account-error { font-size: 12px; color: #ef4444; margin-top: 4px; line-height: 1.4; }
+.fixer-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; }
+.fixer-actions .cfg-btn { padding: 8px 14px; font-size: 12px; }
+.fixer-actions .fixer-danger { border-color: #7f1d1d; color: #fca5a5; }
+.fixer-actions .fixer-danger:hover { background: rgba(239, 68, 68, 0.12); border-color: #ef4444; }
+.fixer-help {
+  border: none; background: none; color: var(--slider); font: inherit;
+  font-size: 12px; cursor: pointer; padding: 8px 4px;
+}
+.fixer-help:hover { text-decoration: underline; }
+
+#merge-overlay, #account-overlay {
+  position: fixed; inset: 0; z-index: 9999;
+  background: var(--overlay);
+  display: none; align-items: center; justify-content: center;
+  padding: 20px;
+}
+#merge-overlay.open, #account-overlay.open { display: flex; }
+.account-note { font-size: 13px; color: var(--placeholder); line-height: 1.55; margin-top: 14px; }
+.merge-card {
+  width: min(560px, 100%); max-height: 84vh; overflow-y: auto;
+  background: var(--card); border: 1px solid var(--card-border);
+  border-radius: 20px; padding: 22px 24px; text-align: left;
+  scrollbar-width: none;
+}
+.merge-card::-webkit-scrollbar { width: 0; height: 0; }
+.merge-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.merge-title { font-size: 18px; font-weight: 600; }
+.merge-close {
+  border: none; background: none; color: var(--placeholder);
+  font-size: 18px; line-height: 1; cursor: pointer; padding: 4px;
+}
+.merge-close:hover { color: var(--text); }
+.merge-help { font-size: 12px; color: var(--placeholder); line-height: 1.55; white-space: pre-line; margin-top: 8px; }
+.merge-input {
+  width: 100%; min-height: 92px; resize: vertical; margin-top: 12px;
+  background: var(--input-bg); color: var(--text);
+  border: 1px solid var(--element-border); border-radius: 10px;
+  padding: 10px 12px; font: inherit; font-size: 12px; line-height: 1.45;
+}
+.merge-input:focus { outline: none; border-color: var(--focus-border); }
+.merge-status { min-height: 20px; margin-top: 10px; font-size: 12px; line-height: 1.45; color: var(--placeholder); white-space: pre-line; }
+.merge-status.ok { color: var(--toggle); }
+.merge-status.err { color: #ef4444; }
+.merge-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.merge-actions .cfg-btn { padding: 9px 18px; font-size: 13px; }
+
 .update-badge {
   display: none; align-items: center; gap: 6px;
   font-size: 12px; color: var(--slider); cursor: pointer;
@@ -423,11 +476,20 @@ html { scrollbar-width: none; }
 .acct-item:hover { background: var(--hover); }
 .acct-item.active { color: var(--slider); font-weight: 600; }
 .acct-item img { border-radius: 50%; object-fit: cover; width: 28px; height: 28px; background: var(--thumb); flex-shrink: 0; }
-.acct-item .acct-remove {
-  margin-left: auto; opacity: 0; transition: opacity 0.15s;
-  color: #ef4444; background: none; border: none; cursor: pointer; padding: 4px;
+.acct-item .acct-actions {
+  margin-left: auto; display: flex; align-items: center; gap: 2px;
 }
+.acct-item .acct-actions button {
+  display: inline-flex; align-items: center; justify-content: center;
+  background: none; border: none; cursor: pointer; padding: 4px;
+}
+.acct-item .acct-actions svg { width: 15px; height: 15px; }
+.acct-item .acct-settings { color: var(--icon); opacity: 0.65; transition: opacity 0.15s; }
+.acct-item:hover .acct-settings { opacity: 1; }
+.acct-item .acct-settings:hover { color: var(--text); }
+.acct-item .acct-remove { color: #ef4444; opacity: 0; transition: opacity 0.15s; }
 .acct-item:hover .acct-remove { opacity: 1; }
+.acct-item .acct-remove:hover { color: #fca5a5; }
 .acct-add-btn {
   display: flex; align-items: center; justify-content: center; gap: 6px;
   padding: 10px; margin-top: 4px;
@@ -724,6 +786,7 @@ html { scrollbar-width: none; }
               <div>
                 <div style="font-size:14px;font-weight:500">Launcher Updates</div>
                 <div style="font-size:12px;color:var(--placeholder);margin-top:2px">Reinstall or update Rigby Launcher itself</div>
+                <div id="launcher-update-note" style="font-size:12px;color:var(--placeholder);margin-top:4px">Checking for updates…</div>
               </div>
               <button class="cfg-btn" onclick="launcherUpdate()">
                 <svg class="lucide" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" rx="2" ry="2"/><path d="M7 12h10"/><path d="M12 7v10"/></svg>
@@ -745,8 +808,8 @@ html { scrollbar-width: none; }
               </div>
             </div>
 
-            <div class="config-inline" style="border-top:1px solid var(--element-border);padding-top:12px">
-              <div>
+            <div class="config-inline" style="border-top:1px solid var(--element-border);padding-top:12px;align-items:flex-start">
+              <div style="flex:1;min-width:0">
                 <div style="font-size:14px;font-weight:500">Itch Login Fixer</div>
                 <div style="font-size:12px;color:var(--placeholder);margin-top:2px">Authorize itch.io for game access</div>
               </div>
@@ -755,8 +818,6 @@ html { scrollbar-width: none; }
                 Run Fixer
               </button>
             </div>
-
-
             <div class="config-row" style="border-top:1px solid var(--element-border);padding-top:12px">
               <div class="config-label">Game Directory</div>
               <div style="display:flex;gap:6px">
@@ -774,13 +835,6 @@ html { scrollbar-width: none; }
             <div class="config-row">
               <div class="config-label">Wine Binary</div>
               <input class="config-input" type="text" id="set-wine-bin" placeholder="wine" onblur="saveSettings()">
-            </div>
-
-            <div class="config-inline" style="border-top:1px solid var(--element-border);padding-top:12px">
-              <div>
-                <div style="font-size:14px;font-weight:500">Anonymous install event</div>
-                <div style="font-size:12px;color:var(--placeholder);margin-top:2px">Sent once; you choose whether to include your OS on first launch</div>
-              </div>
             </div>
 
             <div class="config-inline" style="border-top:1px solid var(--element-border);padding-top:12px">
@@ -804,6 +858,14 @@ html { scrollbar-width: none; }
     </button>
     <div id="cl-title">Changelog</div>
     <div id="cl-entries">
+    <div class="cl-entry">
+      <div class="cl-ver">v0.9</div>
+      <div class="cl-date">November 2026</div>
+      <div class="cl-item">Account merge and unlink actions moved to a gear menu on each account</div>
+      <div class="cl-item">Play/Download now follows the selected game version</div>
+      <div class="cl-item">Fixed the account dropdown overlapping the version dropdown</div>
+      <div class="cl-item">Itch.io tokens are encrypted at rest and no longer sent to the page</div>
+    </div>
     <div class="cl-entry">
       <div class="cl-ver">v0.8</div>
       <div class="cl-date">November 2026</div>
@@ -901,6 +963,52 @@ html { scrollbar-width: none; }
     <div id="fixer-icon"><div class="fixer-spinner"></div></div>
     <div id="fixer-title">Connecting to Itch.io</div>
     <div id="fixer-sub">Complete authorization in your browser</div>
+  </div>
+</div>
+
+<div id="merge-overlay">
+  <div class="merge-card">
+    <div class="merge-head">
+      <div class="merge-title">Merge as Secondary</div>
+      <button class="merge-close" onclick="closeMergeDialog()" aria-label="Close">&#10005;</button>
+    </div>
+    <div class="merge-help">Paste the link (or just the token) of your MAIN account, the one that already has your progress, stars and cosmetics. Steam, Epic, Microsoft, Google Play and Apple all work; the platform is detected automatically.
+
+How to get it: launch Among Us on that platform. When the browser opens accounts.innersloth.com, copy the full URL from the address bar.
+
+Microsoft and Google links only work ONCE, right after the game opens them. If the page already loaded, launch the game again and grab a fresh link.</div>
+    <textarea id="merge-input" class="merge-input" spellcheck="false" placeholder="https://accounts.innersloth.com/account-management?store=steam&amp;token=..."></textarea>
+    <div id="merge-status" class="merge-status"></div>
+    <div class="merge-actions">
+      <button class="cfg-btn" id="merge-go" onclick="submitFixerMerge()">Start Merge</button>
+      <button class="cfg-btn" onclick="closeMergeDialog()">Cancel</button>
+      <button class="fixer-help" onclick="openFixerAccountPage()">Not sure where to find it?</button>
+    </div>
+  </div>
+</div>
+
+<div id="account-overlay">
+  <div class="merge-card">
+    <div class="merge-head">
+      <div>
+        <div class="merge-title">Account Settings</div>
+        <div class="merge-help" style="margin-top:2px">Manage the active itch.io account.</div>
+      </div>
+      <button class="merge-close" onclick="closeAccountPage()" aria-label="Close">&#10005;</button>
+    </div>
+    <div id="account-page-user" style="font-size:13px;color:var(--slider);margin-top:8px"></div>
+    <div id="fixer-account" class="fixer-account" style="display:none">
+      <div id="fixer-au" class="fixer-au">No Among Us data yet</div>
+      <div id="fixer-merged" class="fixer-merged" style="display:none"></div>
+      <div id="fixer-account-error" class="fixer-account-error" style="display:none"></div>
+      <div class="fixer-actions">
+        <button class="cfg-btn" onclick="linkFixerPrimary()">Link as Primary</button>
+        <button class="cfg-btn" onclick="openMergeDialog()">Merge as Secondary</button>
+        <button class="cfg-btn fixer-danger" onclick="confirmFixerUnlink()">Unlink itch.io</button>
+        <button class="fixer-help" onclick="showFixerHelp()">Which one?</button>
+      </div>
+    </div>
+    <div id="account-logged-out" class="account-note">Not logged in. Close this page and use <strong>Run Fixer</strong> in Settings to authorize itch.io first.</div>
   </div>
 </div>
 
@@ -1263,19 +1371,28 @@ function dialogNo() {
 
 document.addEventListener('keydown', function(e) {
   if (e.key === 'Escape' && $('dlg-overlay').classList.contains('open')) dialogNo();
+  else if (e.key === 'Escape' && $('merge-overlay').classList.contains('open')) closeMergeDialog();
+  else if (e.key === 'Escape' && $('account-overlay').classList.contains('open')) closeAccountPage();
 });
 $('dlg-overlay').addEventListener('click', function(e) {
   if (e.target === this) dialogNo();
+});
+$('merge-overlay').addEventListener('click', function(e) {
+  if (e.target === this) closeMergeDialog();
+});
+$('account-overlay').addEventListener('click', function(e) {
+  if (e.target === this) closeAccountPage();
 });
 
 function toggleSettings() {
   settingsOpen = !settingsOpen;
   $('settings-area').classList.toggle('open', settingsOpen);
   $('gear-btn').classList.toggle('active', settingsOpen);
-  if (settingsOpen) { $('settings-area').scrollTop = 0; refreshStatus(); }
+  if (settingsOpen) { $('settings-area').scrollTop = 0; refreshStatus(); checkLauncherUpdate(); }
 }
 
 function toggleDropdown(id) {
+  document.getElementById('acct-drop').classList.remove('open');
   document.querySelectorAll('.dropdown-menu.open').forEach(m => {
     if (!m.closest('.dropdown') || m.closest('.dropdown').id !== id) m.classList.remove('open');
   });
@@ -1293,6 +1410,19 @@ function selectDD(id, val) {
 async function selectVer(val) {
   selectDD('ver-dd', val);
   try { await fetch('/api/versions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ version: val }) }); } catch (e) {}
+  await refreshVersionButton();
+}
+
+async function refreshVersionButton() {
+  if (downloading) return;
+  try {
+    const r = await fetch('/api/status');
+    const d = await r.json();
+    state = d;
+    const selected = d.selected_version || $('ver-lbl').textContent.trim();
+    const installed = (d.installed_versions || []).includes(selected);
+    setBtnState(installed ? 'play' : 'download');
+  } catch(e) {}
 }
 
 function selectTheme(val) {
@@ -1367,6 +1497,216 @@ function showFixerOverlay(title, sub, done) {
 
 function hideFixerOverlay() { $('fixer-overlay').classList.remove('open'); }
 
+let fixerAccountTimer = null;
+
+async function fixerPost(path, body) {
+  const r = await fetch(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Rigby-Request': '1' },
+    body: JSON.stringify(body || {})
+  });
+  return await r.json();
+}
+
+function renderFixerPanel(d) {
+  const panel = $('fixer-account');
+  if (!panel) return;
+  const logged = !!(d && d.logged_in);
+  panel.style.display = logged ? '' : 'none';
+  const loggedOut = $('account-logged-out');
+  if (loggedOut) loggedOut.style.display = logged ? 'none' : '';
+  if (!logged) return;
+  const busy = d.account_busy === true;
+  const au = d.among_us || '';
+  const auEl = $('fixer-au');
+  if (au) {
+    auEl.textContent = 'Among Us: ' + au;
+    auEl.style.color = 'var(--text)';
+  } else {
+    auEl.textContent = busy ? 'Checking Among Us account...' : 'No Among Us data yet';
+    auEl.style.color = 'var(--placeholder)';
+  }
+  const plats = d.platforms || [];
+  const merged = $('fixer-merged');
+  merged.textContent = plats.length ? 'Merged with ' + plats.join(', ') : '';
+  merged.style.display = plats.length ? '' : 'none';
+  const err = d.eos_error || '';
+  const errEl = $('fixer-account-error');
+  errEl.textContent = err;
+  errEl.style.display = err ? '' : 'none';
+}
+
+async function loadFixerStatus(autoRefresh) {
+  try {
+    const r = await fetch('/api/fixer/status?light=1');
+    const d = await r.json();
+    renderFixerPanel(d);
+    if (autoRefresh && d.logged_in && !d.account_busy && !fixerAccountTimer) {
+      refreshFixerAccount();
+    }
+    return d;
+  } catch(e) {
+    return null;
+  }
+}
+
+async function refreshFixerAccount() {
+  try { await fixerPost('/api/fixer/account', {}); } catch(e) {}
+  pollFixerAccount();
+}
+
+function pollFixerAccount() {
+  if (fixerAccountTimer) return;
+  let tries = 0;
+  fixerAccountTimer = setInterval(async function() {
+    tries++;
+    try {
+      const r = await fetch('/api/fixer/status?light=1');
+      const d = await r.json();
+      renderFixerPanel(d);
+      if (!d.account_busy || tries > 90) {
+        clearInterval(fixerAccountTimer);
+        fixerAccountTimer = null;
+      }
+    } catch(e) {
+      if (tries > 10) {
+        clearInterval(fixerAccountTimer);
+        fixerAccountTimer = null;
+      }
+    }
+  }, 1000);
+}
+
+function showFixerHelp() {
+  showDialog({
+    title: 'Primary or Secondary ?',
+    desc: [
+      'PRIMARY makes this itch.io account your main account. Other accounts you link later take data FROM itch.io. Pick this if itch.io has your progress.',
+      '',
+      'SECONDARY makes this itch.io account RECEIVE data from your main account (Steam, Epic, Microsoft...). Pick this to bring your existing progress, stars and cosmetics onto itch.io. This is right for most people.',
+      '',
+      'Unlink wipes the itch.io side only. Your main account on other platforms is not touched.'
+    ].join(String.fromCharCode(10)),
+    yes: 'Got it', variant: 'info', tall: true
+  });
+}
+
+function openFixerAccountPage() {
+  window.location = 'https://accounts.innersloth.com/account-management';
+}
+
+async function linkFixerPrimary() {
+  try {
+    const d = await fixerPost('/api/fixer/link-primary', {});
+    if (d.ok) {
+      showDialog({ title: 'Official Account Page', desc: d.message || 'Your browser was opened. Link your other platform accounts there.', yes: 'OK', variant: 'info', tall: true });
+    } else {
+      showDialog({ title: 'Could Not Open', desc: d.message || 'The account page could not be opened.', yes: 'OK', variant: 'danger' });
+    }
+  } catch(e) {
+    showDialog({ title: 'Could Not Open', desc: 'Could not reach the launcher service.', yes: 'OK', variant: 'danger' });
+  }
+}
+
+function openMergeDialog() {
+  $('merge-input').value = '';
+  $('merge-go').disabled = false;
+  setMergeStatus('', '');
+  $('merge-overlay').classList.add('open');
+  setTimeout(function() { $('merge-input').focus(); }, 50);
+}
+
+function closeMergeDialog() { $('merge-overlay').classList.remove('open'); }
+
+function setMergeStatus(text, kind) {
+  const el = $('merge-status');
+  el.textContent = text || '';
+  el.className = 'merge-status' + (kind ? ' ' + kind : '');
+}
+
+async function submitFixerMerge() {
+  const raw = $('merge-input').value.trim();
+  if (!raw) {
+    setMergeStatus('Paste your account link or token first.', 'err');
+    return;
+  }
+  const btn = $('merge-go');
+  btn.disabled = true;
+  setMergeStatus('Checking your main account... This can take a minute.', '');
+  try {
+    const d = await fixerPost('/api/fixer/merge/prepare', { credentials: raw });
+    if (!d.ok) {
+      setMergeStatus(d.message || 'The account could not be checked.', 'err');
+      btn.disabled = false;
+      return;
+    }
+    closeMergeDialog();
+    showDialog({
+      title: 'Confirm Merge ?',
+      desc: (d.summary || '') + String.fromCharCode(10, 10) + "Your itch.io progress will be replaced by your main account's. This cannot be undone.",
+      yes: 'Yes, merge', no: 'Cancel', variant: 'danger',
+      onConfirm: function() { doFixerMerge(d.confirm_id); },
+      onDismiss: function() { fixerPost('/api/fixer/merge/cancel', { confirm_id: d.confirm_id }).catch(function() {}); }
+    });
+  } catch(e) {
+    setMergeStatus('Could not reach the launcher service.', 'err');
+    btn.disabled = false;
+  }
+}
+
+async function doFixerMerge(confirmId) {
+  showFixerOverlay('Merging Accounts', 'This can take a minute. Do not close the launcher.', false);
+  try {
+    const d = await fixerPost('/api/fixer/merge/confirm', { confirm_id: confirmId, confirm: true });
+    hideFixerOverlay();
+    if (d.ok) {
+      showDialog({ title: 'Merge Complete', desc: d.message || 'Your accounts were merged.', yes: 'OK', variant: 'info', tall: true });
+      refreshFixerAccount();
+    } else {
+      showDialog({ title: 'Merge Failed', desc: d.message || 'The accounts could not be merged.', yes: 'OK', variant: 'danger' });
+    }
+  } catch(e) {
+    hideFixerOverlay();
+    showDialog({ title: 'Merge Failed', desc: 'Could not reach the launcher service.', yes: 'OK', variant: 'danger' });
+  }
+}
+
+function confirmFixerUnlink() {
+  showDialog({
+    title: 'Unlink itch.io ?',
+    desc: [
+      'READ THIS BEFORE YOU CLICK ANYTHING',
+      '',
+      "When you merge, your existing data on your itch.io Among Us account gets wiped (replaced by your main account's data).",
+      '',
+      'When you unlink that same itch.io Among Us account from a merged account, ALL the data on the itch.io side gets deleted. There is no undo.',
+      '',
+      'To get itch.io data again after unlinking you have to start from zero: open Among Us, set a birthdate, make a fresh account, and only THEN can it be merged again.',
+      '',
+      'Your main account on other platforms (Steam, Microsoft, Google, Epic...) is NOT touched. Only the itch.io side gets wiped.'
+    ].join(String.fromCharCode(10)),
+    yes: 'Unlink', no: 'Cancel', variant: 'danger', tall: true,
+    onConfirm: doFixerUnlink
+  });
+}
+
+async function doFixerUnlink() {
+  showFixerOverlay('Unlinking itch.io', 'The itch.io side will be wiped. This can take a moment.', false);
+  try {
+    const d = await fixerPost('/api/fixer/unlink', { confirm: true });
+    hideFixerOverlay();
+    if (d.ok) {
+      showDialog({ title: 'Unlinked', desc: d.message || 'The itch.io side was unlinked.', yes: 'OK', variant: 'info', tall: true });
+      refreshFixerAccount();
+    } else {
+      showDialog({ title: 'Unlink Failed', desc: d.message || 'The account could not be unlinked.', yes: 'OK', variant: 'danger' });
+    }
+  } catch(e) {
+    hideFixerOverlay();
+    showDialog({ title: 'Unlink Failed', desc: 'Could not reach the launcher service.', yes: 'OK', variant: 'danger' });
+  }
+}
+
 function escHtml(value) {
   return String(value).replace(/[&<>"']/g, function(ch) {
     return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
@@ -1427,6 +1767,7 @@ async function runFixer() {
   fixerRunning = false;
   refreshStatus();
   loadAccts();
+  loadFixerStatus(true);
 }
 
 async function loadVersions() {
@@ -1602,8 +1943,8 @@ async function handleDownload() {
           $('dl-fill').style.width = '0%';
           downloading = false;
           state = d;
-          if (d.game_installed) setBtnState('play');
-          else setBtnState('download');
+          const selected = d.selected_version || $('ver-lbl').textContent.trim();
+          setBtnState((d.installed_versions || []).includes(selected) ? 'play' : 'download');
           return;
         }
         const p = d.download_progress?.progress || 0;
@@ -1688,8 +2029,10 @@ function buildSettingsPayload() {
 async function flushPendingSettings() {
   const pending = localStorage.getItem('rigby-settings-pending');
   if (!pending) return;
-  try { await fetch('/api/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: pending }); } catch(e) {}
-  try { localStorage.removeItem('rigby-settings-pending'); } catch(e) {}
+  try {
+    const r = await fetch('/api/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: pending });
+    if (r.ok) localStorage.removeItem('rigby-settings-pending');
+  } catch(e) {}
   await new Promise(r => setTimeout(r, 120));
 }
 
@@ -1702,6 +2045,14 @@ async function saveSettings() {
   }
   try { await fetch('/api/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload }); } catch(e) {}
 }
+
+window.addEventListener('pagehide', function() {
+  try {
+    if (!navigator.sendBeacon) return;
+    const blob = new Blob([buildSettingsPayload()], { type: 'application/json' });
+    navigator.sendBeacon('/api/settings', blob);
+  } catch(e) {}
+});
 
 function toggleBetaWatchdog() {
   const on = $('set-beta-watchdog').checked;
@@ -1725,9 +2076,37 @@ function toggleBetaTerminate(el) {
 }
 
 
-async function toggleAccts() {
+function toggleAccts() {
   var dd = document.getElementById('acct-drop');
-  dd.classList.toggle('open');
+  var opening = !dd.classList.contains('open');
+  document.querySelectorAll('.dropdown-menu.open').forEach(function(m) { m.classList.remove('open'); });
+  dd.classList.toggle('open', opening);
+  if (opening) loadAccts();
+}
+
+async function openAccountSettings(id, isActive, username) {
+  document.getElementById('acct-drop').classList.remove('open');
+  if (!isActive && id) {
+    try {
+      await fetch('/api/accounts/switch', {
+        method: 'POST', headers: {'Content-Type': 'application/json', 'X-Rigby-Request': '1'},
+        body: JSON.stringify({id: id})
+      });
+      await loadAccts();
+    } catch(e) {}
+  }
+  openAccountPage(username);
+}
+
+function openAccountPage(username) {
+  const user = username || document.getElementById('acct-name').textContent || '';
+  document.getElementById('account-page-user').textContent = user ? 'Active account: ' + user : '';
+  document.getElementById('account-overlay').classList.add('open');
+  loadFixerStatus(true);
+}
+
+function closeAccountPage() {
+  document.getElementById('account-overlay').classList.remove('open');
 }
 
 document.addEventListener('click', function(e) {
@@ -1783,16 +2162,30 @@ async function loadAccts() {
         check.appendChild(poly);
         item.appendChild(check);
       }
+      var actions = document.createElement('div');
+      actions.className = 'acct-actions';
+      var settingsBtn = document.createElement('button');
+      settingsBtn.className = 'acct-settings';
+      settingsBtn.type = 'button';
+      settingsBtn.title = 'Account settings';
+      settingsBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
+      (function(aid, active, name) {
+        settingsBtn.onclick = function(e) { e.stopPropagation(); openAccountSettings(aid, active, name); };
+      })(acc.id, acc.active === true, acc.username || '');
+      actions.appendChild(settingsBtn);
       var removeBtn = document.createElement('button');
       removeBtn.className = 'acct-remove';
+      removeBtn.type = 'button';
+      removeBtn.title = 'Remove account';
       removeBtn.textContent = '\u2715';
-      (function(tok) {
-        removeBtn.onclick = function(e) { e.stopPropagation(); removeAccount(tok); };
-      })(acc.token);
-      item.appendChild(removeBtn);
-      (function(tok) {
-        item.onclick = function(e) { e.stopPropagation(); switchAccount(tok); };
-      })(acc.token);
+      (function(aid) {
+        removeBtn.onclick = function(e) { e.stopPropagation(); removeAccount(aid); };
+      })(acc.id);
+      actions.appendChild(removeBtn);
+      item.appendChild(actions);
+      (function(aid) {
+        item.onclick = function(e) { e.stopPropagation(); switchAccount(aid); };
+      })(acc.id);
       list.appendChild(item);
     });
     if (!activeFound && d.accounts.length > 0) {
@@ -1809,6 +2202,37 @@ async function loadAccts() {
   } catch(e) {}
 }
 
+let launcherInfo = null;
+
+async function checkLauncherUpdate(force) {
+  if (launcherInfo && !force) { renderLauncherInfo(); return; }
+  try {
+    const r = await fetch('/api/launcher/latest');
+    launcherInfo = await r.json();
+  } catch(e) {
+    launcherInfo = null;
+  }
+  renderLauncherInfo();
+}
+
+function renderLauncherInfo() {
+  const el = $('launcher-update-note');
+  if (!el) return;
+  if (!launcherInfo || !launcherInfo.current_version) { el.textContent = ''; return; }
+  const cur = launcherInfo.current_version;
+  const latest = launcherInfo.latest_version;
+  if (launcherInfo.available && latest) {
+    el.textContent = 'Version ' + latest + ' is available (current ' + cur + ')';
+    el.style.color = 'var(--slider)';
+  } else if (latest) {
+    el.textContent = 'Version ' + cur + ' · up to date';
+    el.style.color = 'var(--placeholder)';
+  } else {
+    el.textContent = 'Version ' + cur;
+    el.style.color = 'var(--placeholder)';
+  }
+}
+
 function launcherUpdate() {
   showDialog({
     title: 'Update Launcher ?',
@@ -1819,39 +2243,49 @@ function launcherUpdate() {
 }
 
 async function doLauncherUpdate() {
+  showFixerOverlay('Updating Launcher', 'Downloading and installing the latest build', false);
   try {
     const r = await fetch('/api/launcher/update', { method: 'POST' });
     const d = await r.json();
+    hideFixerOverlay();
     if (d.ok) {
-      showFixerOverlay(d.message || 'Launcher updated', 'Restart the launcher to apply the update', true);
-      setTimeout(hideFixerOverlay, 3500);
+      checkLauncherUpdate(true);
+      showDialog({
+        title: 'Launcher Updated',
+        desc: d.message || 'Rigby Launcher was updated. Restart it to use the new build.',
+        yes: 'Close', variant: 'info', tall: true
+      });
     } else {
       showDialog({ title: 'Update Failed', desc: d.message || 'Could not update the launcher.', yes: 'OK', variant: 'danger' });
     }
   } catch(e) {
+    hideFixerOverlay();
     showDialog({ title: 'Update Failed', desc: 'Could not update the launcher.', yes: 'OK', variant: 'danger' });
   }
 }
 
 async function addAccount() {
   try {
-    var r = await fetch('/api/accounts/add', { method: 'POST' });
+    var r = await fetch('/api/accounts/add', {
+      method: 'POST', headers: {'X-Rigby-Request': '1'}
+    });
     var d = await r.json();
     if (d.ok) { loadAccts(); }
     else { showDialog({ title: 'Add Account Failed', desc: d.message || 'The account could not be added.', yes: 'OK', variant: 'danger' }); }
   } catch(e) { showDialog({ title: 'Network Error', desc: 'Could not reach the launcher service.', yes: 'OK', variant: 'danger' }); }
 }
 
-async function switchAccount(token) {
+async function switchAccount(id) {
   await fetch('/api/accounts/switch', {
-    method: 'POST', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({token: token})
+    method: 'POST', headers: {'Content-Type': 'application/json', 'X-Rigby-Request': '1'},
+    body: JSON.stringify({id: id})
   });
   loadAccts();
+  loadFixerStatus(true);
   document.getElementById('acct-drop').classList.remove('open');
 }
 
-function removeAccount(token) {
+function removeAccount(id) {
   showDialog({
     title: 'Remove Account ?',
     desc: 'This account will be removed. This cannot be canceled.',
@@ -1859,8 +2293,8 @@ function removeAccount(token) {
     onConfirm: async function () {
       try {
         await fetch('/api/accounts/remove', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({token: token})
+          method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Rigby-Request': '1' },
+          body: JSON.stringify({id: id})
         });
         loadAccts();
       } catch (e) {}
@@ -1998,7 +2432,7 @@ function modRemove(btn) {
 loadVersions();
 loadChangelog();
 setTimeout(function() { pollCatalog(0); }, 500);
-(async () => { await flushPendingSettings(); checkGameStatus(); })();
+(async () => { await flushPendingSettings(); checkGameStatus(); checkLauncherUpdate(); })();
     loadAccts();
 </script>
 </body>

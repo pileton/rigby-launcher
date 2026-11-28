@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import os
 import subprocess
 import sys
 import threading
@@ -6,7 +7,7 @@ import time
 from http.server import HTTPServer
 from urllib.parse import urlparse
 
-from rigby_launcher.server import APIHandler, _prefetch_icons, ensure_catalog, init_telemetry
+from rigby_launcher.server import APIHandler, DATA_DIR, _prefetch_icons, ensure_catalog, init_telemetry
 
 try:
     import gi
@@ -17,6 +18,40 @@ except Exception:
     Gtk = WebKit2 = None
 
 BIND_HOST = "127.0.0.1"
+_INSTANCE_LOCK = None
+
+
+def _acquire_instance_lock():
+    """Keep a second launch from opening another window and port."""
+    path = os.path.join(DATA_DIR, "launcher.lock")
+    try:
+        os.makedirs(DATA_DIR, exist_ok=True)
+        fh = open(path, "a+")
+    except Exception:
+        return None, True
+    try:
+        if sys.platform == "win32":
+            import msvcrt
+            fh.seek(0)
+            if not fh.read(1):
+                fh.write("0")
+                fh.flush()
+            fh.seek(0)
+            msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        fh.seek(0)
+        fh.truncate()
+        fh.write(str(os.getpid()) + "\n")
+        fh.flush()
+        return fh, True
+    except OSError:
+        try:
+            fh.close()
+        except Exception:
+            pass
+        return None, False
 
 
 def _find_port(start):
@@ -67,6 +102,11 @@ def _make_policy_handler(app_host):
 
 
 def main():
+    global _INSTANCE_LOCK
+    _INSTANCE_LOCK, acquired = _acquire_instance_lock()
+    if not acquired:
+        print("Rigby Launcher is already running.")
+        return
     port, server = _find_port(8765)
     app_host = server.socket.getsockname()[0]
     thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -78,6 +118,7 @@ def main():
     if sys.platform == "win32":
         _open_windows(port)
     else:
+        win = None
         try:
             if WebKit2 is None:
                 raise RuntimeError("webkit not available")
@@ -100,6 +141,11 @@ def main():
 
         except Exception as e:
             print(f"GTK unavailable ({e}), trying pywebview...")
+            if win is not None:
+                try:
+                    win.destroy()
+                except Exception:
+                    pass
             _open_native(port)
 
 

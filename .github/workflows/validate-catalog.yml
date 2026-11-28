@@ -1,0 +1,17 @@
+name: Validate catalog
+
+on:
+  push:
+    paths:
+      - catalog.json
+  pull_request:
+    paths:
+      - catalog.json
+
+jobs:
+  json:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check catalog.json is valid JSON
+        run: python3 -m json.tool catalog.json > /dev/null

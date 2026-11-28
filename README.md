@@ -51,11 +51,14 @@ fails, the last cached catalog is used, then the built-ins.
 - `versions`: add a version link, e.g. `"20I": "https://.../app.zip"`.
 - `mods`: add a mod object with `id`, `name`, `version` (array), `categories`,
   `description`, `image`, `url`, and optional `bepinex` links.
-- `changelog`: add `{"version": "v0.8", "date": "Month 2026", "items": [...]}`.
+- `changelog`: add `{"version": "v0.9", "date": "Month 2026", "items": [...]}`.
   Newest entries are shown first.
 
 `catalog.json` includes a `_help` field with the same notes. For local testing,
 set `RIGBY_CATALOG_URL=file:///path/to/catalog.json` before starting the launcher.
+Run `python3 -m json.tool catalog.json` before committing; the **Validate
+catalog** workflow also checks it. If the file is malformed, the launcher falls
+back to the last cached copy and then the built-in list.
 
 ## Installation
 
@@ -72,14 +75,25 @@ makepkg -si
 > On a Wayland-only session `makepkg -si` can fail because WebKit2GTK needs an X
 > display at build time. Install `xwayland` (or use an X11 session) and make sure
 > `base-devel`, `webkit2gtk-4.1` and `gtk3` are installed first. A pre-built
-> `rigby-launcher-0.8-2-any.pkg.tar.zst` is also published if building fails.
+> `rigby-launcher-0.9-1-any.pkg.tar.zst` is also published if building fails.
 
 #### Debian/Ubuntu (.deb)
 
 ```bash
-sudo dpkg -i rigby-launcher_0.8_all.deb
+sudo dpkg -i rigby-launcher_0.9_all.deb
 sudo apt install -f
 ```
+
+#### AppImage
+
+```bash
+chmod +x rigby-launcher-0.9-x86_64.AppImage
+./rigby-launcher-0.9-x86_64.AppImage
+```
+
+The AppImage uses the system `python3`, PyGObject, WebKit2GTK 4.1, `requests`,
+and Wine. If FUSE is unavailable, run it with
+`./rigby-launcher-0.9-x86_64.AppImage --appimage-extract-and-run`.
 
 #### Manual (pip)
 
@@ -99,6 +113,22 @@ python -m rigby_launcher
 
 Or download the pre-built executable from Releases.
 
+### Account token safety (v0.9+)
+
+Itch.io tokens are **encrypted at rest** in `settings.json` with authenticated
+encryption (AES-GCM, with a pure-stdlib fallback). The key is kept in a separate
+`0600` file under the launcher data directory and is also mirrored to the OS
+keyring when one is available — base64 is only used to write the ciphertext in
+JSON, it is not the encryption. Tokens are no longer included in the launcher's
+local API responses, and account actions use opaque IDs instead of tokens.
+
+Among Us itself needs the token as plaintext in its AppData `itch` file, so the
+launcher still writes that one copy, with `0600` permissions. This protects
+against casual file inspection and config-scraping malware; it is **not** an OS
+sandbox — a process running as your user that can read the key file could still
+decrypt the stored tokens. Keep your account session private and remove accounts
+you no longer use.
+
 > On Linux it is launched through Wine, so Wine must
 > be installed (`pacman -S wine` / `apt install wine`); if the launcher can't
 > find your game, point **Settings -> Game Directory** at your Among Us install
@@ -109,9 +139,13 @@ Or download the pre-built executable from Releases.
 ### Linux (AppImage)
 
 ```bash
-pip install pyinstaller
-pyinstaller --oneidle --name rigby-launcher rigby_launcher/__main__.py
+# Debian/Ubuntu build deps: python3, python3-gi, gir1.2-webkit2-4.1, wine
+./packaging/build-appimage.sh
 ```
+
+The script bundles the Python package and icon, and uses `appimagetool` from
+`PATH` (or `APPIMAGETOOL=/path/to/appimagetool`). The resulting file is
+`rigby-launcher-<version>-x86_64.AppImage`.
 
 ### Windows (PyInstaller)
 

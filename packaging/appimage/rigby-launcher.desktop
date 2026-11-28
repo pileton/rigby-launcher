@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Rigby Launcher
+Comment=Launch and manage Among Us
+Exec=rigby-launcher
+Icon=rigby-launcher
+Terminal=false
+Type=Application
+Categories=Game;
+StartupWMClass=Rigby Launcher

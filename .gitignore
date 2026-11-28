@@ -1,0 +1,16 @@
+__pycache__/
+*.pyc
+data/
+*.deb
+dist/
+build/
+*.spec
+*.flatpak
+*.AppImage
+packaging/appimage-build/
+
+# build artifacts
+*.tar.gz
+*.pkg.tar.zst
+pkg/
+src/rigby-launcher-*.tar

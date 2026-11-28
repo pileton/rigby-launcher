@@ -1,4 +1,6 @@
 import os
+import re
+import secrets
 import signal
 import sys
 import json
@@ -14,14 +16,39 @@ import hashlib
 import time
 from http.server import HTTPServer, BaseHTTPRequestHandler
 
+from . import secure
+
 HOME = os.path.expanduser("~")
 DATA_DIR = os.path.join(HOME, ".local", "share", "rigby-launcher", "data")
 SETTINGS_FILE = os.path.join(DATA_DIR, "settings.json")
 ITCH_CLIENT_ID = "1ba9b4bfa1ac7759e8420eed4ec863ba"
 OAUTH_PORT = 7890
 
+EOS_ACCOUNT_URL = "https://accounts.innersloth.com/account-management"
+EOS_AUTH_URL = "https://accounts.innersloth.com/eos-auth"
+EOS_UNLINK_URL = "https://accounts.innersloth.com/eos-unlink"
+EOS_BACKEND_API = "https://backend.innersloth.com/api"
+EOS_BACKEND_HEADERS = {
+    "Accept": "application/vnd.api+json",
+    "Origin": "https://accounts.innersloth.com",
+    "Referer": "https://accounts.innersloth.com/",
+}
+EOS_STORES = ["steam", "epic", "microsoft", "google", "apple", "itchio"]
+EOS_PLATFORM_LABELS = {
+    "itchio": "itch.io", "itch": "itch.io",
+    "steam": "Steam",
+    "epic": "Epic Games", "epicgames": "Epic Games",
+    "xbox": "Xbox", "xboxlive": "Xbox", "xbl": "Xbox",
+    "playstation": "PlayStation", "psn": "PlayStation",
+    "microsoft": "Microsoft Store", "winstore": "Microsoft Store",
+    "nintendo": "Nintendo", "switch": "Nintendo Switch",
+    "ios": "iOS", "android": "Android",
+    "google": "Google Play", "googleplay": "Google Play",
+    "apple": "Apple",
+}
+
 LAUNCHER_REPO = "pileton/rigby-launcher"
-LAUNCHER_VERSION = "0.8"
+LAUNCHER_VERSION = "0.9"
 
 RELEASES = {
     "19I": "https://github.com/jogamerforgames2021/AmongUsLauncherNew/releases/download/19I/app.zip",
@@ -76,11 +103,11 @@ def _catalog_version_key(version):
         key.append(int(num) if num else 0)
     return tuple(key)
 
-selected_version = "18I"
+selected_version = "19I"
 latest_release_tag = None
 
 LAUNCHER_REPO = "pileton/rigby-launcher"
-LAUNCHER_VERSION = "0.8"
+LAUNCHER_VERSION = "0.9"
 BEPINEX_REPO = "BepInEx/BepInEx"
 USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.6 (KHTML, like Gecko) Chrome/120.0 Safari/537.6"
 
@@ -143,11 +170,11 @@ MODS = [
         "categories": ["Menu"],
         "description": "Hydra mod menu for Among Us with a wide range of gameplay features.",
         "image": "https://files.catbox.moe/ajyi00.png",
-        "url": "https://github.com/MrDiamond64/Hydra/releases/download/v2.1.0/HydraMenu.dll",
+        "url": "https://github.com/MrDiamond64/Hydra/releases/download/v2.2.0/HydraMenu.dll",
         "bepinex": {
             "version": "6.0.0-be.785",
-            "win_x86": "https://github.com/MrDiamond64/Hydra/releases/download/v2.1.0/BepInEx-Unity.IL2CPP-win-x86-6.0.0-be.785+6abdba4.zip",
-            "win_x64": "https://github.com/MrDiamond64/Hydra/releases/download/v2.1.0/BepInEx-Unity.IL2CPP-win-x64-6.0.0-be.785+6abdba4.zip",
+            "win_x86": "https://github.com/MrDiamond64/Hydra/releases/download/v2.2.0/BepInEx-Unity.IL2CPP-win-x86-6.0.0-be.785%2B6abdba4.zip",
+            "win_x64": "https://github.com/MrDiamond64/Hydra/releases/download/v2.2.0/BepInEx-Unity.IL2CPP-win-x64-6.0.0-be.785%2B6abdba4.zip",
         },
     },
     {
@@ -167,6 +194,15 @@ MODS = [
         "description": "AUnlocker - unlocks all hats, pets, skins and visors locally. Compatible with game version 19I.",
         "image": "https://files.catbox.moe/dqmtno.png",
         "url": "https://github.com/astra1dev/AUnlocker/releases/download/v1.3.2/AUnlocker_v1.3.2.dll",
+    },
+    {
+        "id": "nocturne",
+        "name": "Nocturne Menu",
+        "version": "19I",
+        "categories": ["Menu"],
+        "description": "Nocturne Menu for Among Us.",
+        "image": "https://files.catbox.moe/ayrghi.png",
+        "url": "https://files.catbox.moe/399iks.dll",
     },
 ]
 
@@ -209,6 +245,139 @@ def _itch_profile(token):
         except Exception:
             pass
     return {}
+
+
+def _eos_platform_label(value):
+    return EOS_PLATFORM_LABELS.get(str(value).lower(), str(value)) if value else "?"
+
+
+def _eos_error_message(exc):
+    msg = str(exc).strip() or "Unknown error."
+    msg = re.sub(r"((?:access_)?token=)[^&\s'\"]+", r"\1...", msg)
+    return msg[:300]
+
+
+def _eos_auth(store, token, extra=None):
+    import requests
+    params = {"store": store, "token": token}
+    if extra:
+        params.update(extra)
+    r = requests.get(EOS_AUTH_URL, params=params,
+                     headers={"Accept": "application/json"}, timeout=20)
+    if r.status_code != 200:
+        raise RuntimeError(f"auth failed ({r.status_code}): {r.text[:150]}")
+    data = r.json()
+    if not data.get("token") or not data.get("id_token"):
+        raise RuntimeError("auth returned no tokens")
+    return data
+
+
+def _eos_query_primary(eos):
+    import requests
+    r = requests.get(f"{EOS_BACKEND_API}/user/query-primary-before-merge",
+                     params={"access_token": eos["token"]},
+                     headers={"Authorization": "Bearer " + eos["id_token"], **EOS_BACKEND_HEADERS},
+                     timeout=20)
+    if r.status_code == 404:
+        raise RuntimeError("That account has never played Among Us (404). Launch the game once on that "
+                           "platform so the account gets created, then try again.")
+    if r.status_code != 200:
+        raise RuntimeError(f"account query failed ({r.status_code})")
+    return r.json().get("data", {})
+
+
+def _eos_query_secondary(eos, primary_puid):
+    import requests
+    r = requests.get(f"{EOS_BACKEND_API}/user/query-secondary-before-merge",
+                     params={"access_token": eos["token"], "primary_puid": primary_puid},
+                     headers={"Authorization": "Bearer " + eos["id_token"], **EOS_BACKEND_HEADERS},
+                     timeout=20)
+    if r.status_code != 200:
+        raise RuntimeError(f"secondary query failed ({r.status_code})")
+    return r.json().get("data", {})
+
+
+def _eos_fetch_username(eos):
+    try:
+        import requests
+        r = requests.get(f"{EOS_BACKEND_API}/user/username",
+                         headers={"Authorization": "Bearer " + eos["id_token"], **EOS_BACKEND_HEADERS},
+                         timeout=15)
+        if r.status_code == 200:
+            attrs = r.json().get("data", {}).get("attributes", {})
+            name, disc = attrs.get("username"), attrs.get("discriminator")
+            if name:
+                return f"{name}#{disc}" if disc else name
+    except Exception:
+        pass
+    return None
+
+
+def _eos_merge(primary_eos, secondary_eos, secondary_store, secondary_platform_token):
+    import requests
+    body = {"data": {"attributes": {
+        "merge_to_id_token": primary_eos["id_token"],
+        "merge_from_id_token": secondary_eos["id_token"],
+        "merge_to_access_token": primary_eos["token"],
+        "merge_from_access_token": secondary_eos["token"],
+        "merge_from_platform_token": secondary_platform_token,
+        "merge_from_platform": secondary_store,
+    }}}
+    headers = {"Accept": "application/vnd.api+json", "Content-Type": "application/json",
+               "Origin": "https://accounts.innersloth.com", "Referer": "https://accounts.innersloth.com/"}
+    r = requests.post(f"{EOS_BACKEND_API}/merge-account", json=body, headers=headers, timeout=30)
+    if r.status_code != 200:
+        raise RuntimeError(f"merge failed ({r.status_code}): {r.text[:200]}")
+    return r.json()
+
+
+def _eos_unlink(eos):
+    import requests
+    r = requests.get(EOS_UNLINK_URL, params={"token": eos["token"]},
+                     headers={"Accept": "application/json"}, timeout=20)
+    if r.status_code != 200:
+        raise RuntimeError(f"unlink failed ({r.status_code}): {r.text[:150]}")
+    return True
+
+
+def _parse_fixer_credentials(text):
+    text = (text or "").strip().strip('"').strip("'")
+    if not text:
+        raise ValueError("Paste your account link or token first.")
+    out = {"store": None, "token": None, "name": None, "userhash": None}
+    if "access_token=" in text:
+        out["token"] = text.split("access_token=")[1].split("&")[0].split("#")[0]
+    elif "token=" in text:
+        out["token"] = text.split("token=")[1].split("&")[0].split("#")[0]
+    elif len(text.split()) == 1 and len(text) > 20:
+        out["token"] = text
+    if not out["token"]:
+        raise ValueError("Couldn't find a token in what you pasted.")
+    if "store=" in text:
+        store = text.split("store=")[1].split("&")[0].split("#")[0]
+        if store in EOS_STORES:
+            out["store"] = store
+    if "name=" in text:
+        out["name"] = urllib.parse.unquote_plus(text.split("name=")[1].split("&")[0])
+    if "userhash=" in text:
+        out["userhash"] = text.split("userhash=")[1].split("&")[0].split("#")[0]
+    return out
+
+
+def _detect_fixer_store(token, extra=None):
+    last_err = None
+    for store in EOS_STORES:
+        try:
+            _eos_auth(store, token, extra)
+            return store
+        except Exception as exc:
+            last_err = exc
+    hint = "That token didn't work with any platform."
+    if last_err is not None and "400" in str(last_err):
+        hint += ("\n\nIf this is a Microsoft or Google link, it's probably already used up. "
+                 "Those links only work ONCE, right after the game opens them. Launch Among Us again, "
+                 "copy the link straight away and paste it here without opening it in your browser first.")
+    raise RuntimeError(hint)
 
 
 def _prefetch_icons():
@@ -308,7 +477,7 @@ def _apply_catalog(data):
     for version in sorted(merged, key=_catalog_version_key, reverse=True):
         RELEASES[version] = merged[version]
     if selected_version not in RELEASES:
-        selected_version = next(iter(RELEASES), "18I")
+        selected_version = next(iter(RELEASES), "19I")
 
     MODS[:] = [dict(m) for m in BUILTIN_MODS]
     mods = data.get("mods", [])
@@ -475,7 +644,7 @@ SETTINGS_DEFAULTS = {
     "fixer_done": False,
     "accounts": [],
     "installed_mods": [],
-    "selected_version": "18I",
+    "selected_version": "19I",
 }
 
 _SETTINGS_EXISTED = os.path.exists(SETTINGS_FILE)
@@ -485,7 +654,7 @@ def load_settings():
     if os.path.exists(SETTINGS_FILE):
         try:
             with open(SETTINGS_FILE) as f:
-                settings = {**SETTINGS_DEFAULTS, **json.load(f)}
+                settings = {**SETTINGS_DEFAULTS, **secure.from_disk(json.load(f))}
                 settings["bg_style"] = "gradient_waves"
                 return settings
         except:
@@ -495,11 +664,35 @@ def load_settings():
 
 def save_settings(settings):
     os.makedirs(os.path.dirname(SETTINGS_FILE), exist_ok=True)
-    with open(SETTINGS_FILE, "w") as f:
-        json.dump(settings, f, indent=2)
+    fd = os.open(SETTINGS_FILE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        json.dump(secure.for_disk(settings), f, indent=2)
+    try:
+        os.chmod(SETTINGS_FILE, 0o600)
+    except Exception:
+        pass
 
 
 settings = load_settings()
+
+def _raw_has_plaintext_tokens():
+    try:
+        with open(SETTINGS_FILE) as f:
+            raw = json.load(f)
+        return any(a.get("token") and not secure.is_encrypted(a.get("token"))
+                   for a in raw.get("accounts", []))
+    except Exception:
+        return False
+
+
+# One-time migration: rewrite any legacy plaintext tokens as encrypted blobs.
+if _raw_has_plaintext_tokens():
+    save_settings(settings)
+else:
+    try:
+        os.chmod(SETTINGS_FILE, 0o600)
+    except OSError:
+        pass
 
 selected_version = settings.get("selected_version") or selected_version
 
@@ -977,14 +1170,18 @@ class OAuthServer:
 
 class APIHandler(BaseHTTPRequestHandler):
     game_download_progress = {"downloading": False, "progress": 0, "extracting": False, "error": "", "speed": 0, "bytes": 0, "total": 0}
-    fixer_status = {"logged_in": False, "username": "", "avatar_url": "", "token": ""}
+    fixer_status = {"logged_in": False, "username": "", "avatar_url": "", "token": "",
+                    "among_us": "", "platforms": [], "eos_error": ""}
     fixer_busy = False
+    fixer_account_busy = False
+    fixer_merge = {}
+    fixer_merge_lock = threading.Lock()
 
     def _send_json(self, data, status=200):
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
         self.send_header("Cache-Control", "no-store")
-        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("X-Content-Type-Options", "nosniff")
         self.end_headers()
         self.wfile.write(json.dumps(data).encode())
 
@@ -1030,9 +1227,10 @@ class APIHandler(BaseHTTPRequestHandler):
                 "wine_version": self._get_wine_version(),
                 "downloading": self.__class__.game_download_progress["downloading"],
                 "download_progress": self.__class__.game_download_progress,
-                "fixer": self.__class__.fixer_status,
+                "fixer": secure.public_fixer(self.__class__.fixer_status),
                 "fixer_busy": self.__class__.fixer_busy,
-                "settings": settings,
+                "fixer_account_busy": self.__class__.fixer_account_busy,
+                "settings": secure.public_settings(settings),
                 "selected_version": selected_version,
                 "installed_version": (selected_version if _is_version_installed(selected_version) else settings.get("installed_version", "")),
                 "installed_versions": [v for v in RELEASES if _is_version_installed(v)],
@@ -1059,22 +1257,32 @@ class APIHandler(BaseHTTPRequestHandler):
             self._send_json(launch_status(query.get("id", [""])[0]))
 
         elif path == "/api/fixer/status":
-            self._check_existing_fixer_token()
-            self._send_json({**self.__class__.fixer_status, "busy": self.__class__.fixer_busy})
+            if "light=1" not in parsed.query:
+                self._check_existing_fixer_token()
+            self._send_json({**secure.public_fixer(self.__class__.fixer_status),
+                             "busy": self.__class__.fixer_busy,
+                             "account_busy": self.__class__.fixer_account_busy})
 
         elif path == "/api/accounts":
             accounts = settings.get("accounts", [])
+            if any(not a.get("id") for a in accounts):
+                for acc in accounts:
+                    if not acc.get("id"):
+                        acc["id"] = secure.account_id()
+                save_settings(settings)
             active_token = ""
-            itch_file = os.path.join(self._fixer_target_dir(), "itch")
-            if os.path.exists(itch_file):
-                try:
-                    with open(itch_file) as f:
-                        active_token = f.read().strip()
-                except:
-                    pass
+            for path in self._itch_candidates():
+                if os.path.isfile(path):
+                    try:
+                        secure.harden_token_file(path)
+                        with open(path) as f:
+                            active_token = f.read().strip()
+                        if active_token:
+                            break
+                    except Exception:
+                        pass
             out = []
-            for acc in accounts:
-                row = dict(acc)
+            for acc, row in zip(accounts, secure.public_accounts(accounts)):
                 row["active"] = acc.get("token", "") == active_token
                 row["avatar_url"] = _proxy_image(acc.get("avatar_url", ""))
                 out.append(row)
@@ -1157,7 +1365,7 @@ class APIHandler(BaseHTTPRequestHandler):
                 if k in SETTINGS_DEFAULTS:
                     settings[k] = v
             save_settings(settings)
-            self._send_json({"ok": True, "settings": settings})
+            self._send_json({"ok": True, "settings": secure.public_settings(settings)})
 
         elif parsed.path == "/api/telemetry":
             self._send_json(submit_telemetry_choice(data.get("share_os") is True))
@@ -1212,6 +1420,9 @@ class APIHandler(BaseHTTPRequestHandler):
                 self._send_json({"ok": True, "message": "OAuth flow started"})
 
         elif parsed.path == "/api/fixer/set-dir":
+            if not self._local_action_allowed():
+                self._send_json({"ok": False, "message": "Request blocked."}, 403)
+                return
             custom_dir = data.get("dir", "")
             if custom_dir:
                 settings["fixer_custom_dir"] = custom_dir
@@ -1222,36 +1433,122 @@ class APIHandler(BaseHTTPRequestHandler):
             else:
                 self._send_json({"ok": False, "message": "No token available. Login first."}, 400)
 
+        elif parsed.path == "/api/fixer/account":
+            if not self._local_action_allowed():
+                self._send_json({"ok": False, "message": "Request blocked."}, 403)
+            elif self.__class__.fixer_account_busy:
+                self._send_json({"ok": True, "busy": True})
+            else:
+                self.__class__.fixer_account_busy = True
+                threading.Thread(target=self._refresh_fixer_account_worker, daemon=True).start()
+                self._send_json({"ok": True, "busy": True})
+
+        elif parsed.path == "/api/fixer/link-primary":
+            if not self._local_action_allowed():
+                self._send_json({"ok": False, "message": "Request blocked."}, 403)
+                return
+            token = self.__class__.fixer_status.get("token", "")
+            if not self.__class__.fixer_status.get("logged_in") or not token:
+                self._send_json({"ok": False, "message": "Login with the fixer first."}, 400)
+                return
+            url = EOS_ACCOUNT_URL + "?" + urllib.parse.urlencode({"store": "itchio", "token": token})
+            try:
+                opened = webbrowser.open(url)
+            except Exception:
+                opened = False
+            if opened:
+                self._send_json({"ok": True, "message": "Opened the official Innersloth account page in your browser. Link your other platform accounts there."})
+            else:
+                self._send_json({"ok": False, "message": "Could not open a browser."})
+
+        elif parsed.path == "/api/fixer/merge/prepare":
+            if not self._local_action_allowed():
+                self._send_json({"ok": False, "message": "Request blocked."}, 403)
+            else:
+                self._send_json(self._fixer_merge_prepare(data.get("credentials", "")))
+
+        elif parsed.path == "/api/fixer/merge/confirm":
+            if not self._local_action_allowed():
+                self._send_json({"ok": False, "message": "Request blocked."}, 403)
+            elif data.get("confirm") is not True:
+                self._send_json({"ok": False, "message": "Confirmation required."}, 400)
+            else:
+                self._send_json(self._fixer_merge_confirm(data.get("confirm_id", "")))
+
+        elif parsed.path == "/api/fixer/merge/cancel":
+            if not self._local_action_allowed():
+                self._send_json({"ok": False, "message": "Request blocked."}, 403)
+            else:
+                self._send_json(self._fixer_merge_cancel(data.get("confirm_id", "")))
+
+        elif parsed.path == "/api/fixer/unlink":
+            if not self._local_action_allowed():
+                self._send_json({"ok": False, "message": "Request blocked."}, 403)
+            elif data.get("confirm") is not True:
+                self._send_json({"ok": False, "message": "Confirmation required."}, 400)
+            else:
+                self._send_json(self._fixer_unlink())
+
         elif parsed.path == "/api/accounts/add":
-            if self.__class__.fixer_busy:
+            if not self._local_action_allowed():
+                self._send_json({"ok": False, "message": "Request blocked."}, 403)
+            elif self.__class__.fixer_busy:
                 self._send_json({"ok": False, "message": "Login already in progress"})
                 return
-            accounts = settings.get("accounts", [])
-            if len(accounts) >= 5:
+            elif len(settings.get("accounts", [])) >= 5:
                 self._send_json({"ok": False, "message": "Maximum 5 accounts reached"})
                 return
-            self.__class__.fixer_busy = True
-            threading.Thread(target=self._run_account_add, daemon=True).start()
-            self._send_json({"ok": True, "message": "OAuth flow started"})
+            else:
+                self.__class__.fixer_busy = True
+                threading.Thread(target=self._run_account_add, daemon=True).start()
+                self._send_json({"ok": True, "message": "OAuth flow started"})
 
         elif parsed.path == "/api/accounts/switch":
-            token = data.get("token", "")
-            if not token:
-                self._send_json({"ok": False, "message": "No token provided"}, 400)
+            if not self._local_action_allowed():
+                self._send_json({"ok": False, "message": "Request blocked."}, 403)
                 return
-            target_dir = self._fixer_target_dir()
-            os.makedirs(target_dir, exist_ok=True)
-            with open(os.path.join(target_dir, "itch"), "w") as f:
-                f.write(token)
+            aid = data.get("id", "")
+            token = next((a.get("token", "") for a in settings.get("accounts", [])
+                          if a.get("id") == aid and a.get("token")), "")
+            if not token:
+                self._send_json({"ok": False, "message": "Unknown account"}, 400)
+                return
+            secure.write_token_file(os.path.join(self._fixer_target_dir(), "itch"), token)
             self._check_existing_fixer_token()
             self._send_json({"ok": True, "message": "Switched account"})
 
         elif parsed.path == "/api/accounts/remove":
-            token = data.get("token", "")
-            accounts = [a for a in settings.get("accounts", []) if a.get("token", "") != token]
-            settings["accounts"] = accounts
+            if not self._local_action_allowed():
+                self._send_json({"ok": False, "message": "Request blocked."}, 403)
+                return
+            aid = data.get("id", "")
+            accounts = settings.get("accounts", [])
+            removed = next((a for a in accounts if a.get("id") == aid), None)
+            if not removed:
+                self._send_json({"ok": False, "message": "Unknown account"}, 400)
+                return
+            settings["accounts"] = [a for a in accounts if a.get("id") != aid]
             save_settings(settings)
-            self._send_json({"ok": True, "accounts": accounts})
+            active_token = ""
+            for path in self._itch_candidates():
+                if os.path.isfile(path):
+                    try:
+                        with open(path) as f:
+                            active_token = f.read().strip()
+                        if active_token:
+                            break
+                    except Exception:
+                        pass
+            if active_token and active_token == removed.get("token", ""):
+                for path in self._itch_candidates():
+                    secure.remove_token_file(path)
+                self.__class__.fixer_status["token"] = ""
+                self.__class__.fixer_status["logged_in"] = False
+                self.__class__.fixer_status["username"] = ""
+                self.__class__.fixer_status["avatar_url"] = ""
+                with self.__class__.fixer_merge_lock:
+                    self.__class__.fixer_merge = {}
+            self._send_json({"ok": True, "accounts": secure.public_accounts(settings["accounts"])})
 
         elif parsed.path == "/api/launcher/update":
             self._send_json(self._launcher_install())
@@ -1274,6 +1571,154 @@ class APIHandler(BaseHTTPRequestHandler):
         except:
             return ""
 
+    def _local_action_allowed(self):
+        if self.headers.get("X-Rigby-Request") != "1":
+            return False
+        origin = self.headers.get("Origin") or self.headers.get("Referer") or ""
+        if origin:
+            host = urllib.parse.urlparse(origin).hostname
+            if host not in ("127.0.0.1", "localhost", "::1"):
+                return False
+        return True
+
+    def _refresh_fixer_account_worker(self):
+        try:
+            self._check_existing_fixer_token()
+            self._refresh_fixer_account()
+        finally:
+            self.__class__.fixer_account_busy = False
+
+    def _refresh_fixer_account(self):
+        status = self.__class__.fixer_status
+        token = status.get("token", "")
+        info = {"among_us": "", "platforms": [], "eos_error": ""}
+        if not status.get("logged_in") or not token:
+            status.update(info)
+            return status
+        try:
+            eos = _eos_auth("itchio", token)
+        except Exception as exc:
+            if status.get("token") == token:
+                info["eos_error"] = _eos_error_message(exc)
+                status.update(info)
+            return status
+        name = _eos_fetch_username(eos)
+        if name:
+            info["among_us"] = name
+        try:
+            primary = _eos_query_primary(eos)
+            info["platforms"] = [_eos_platform_label(p) for p in (primary.get("platforms") or [])]
+        except Exception as exc:
+            if "(404)" not in str(exc):
+                info["eos_error"] = _eos_error_message(exc)
+        if status.get("token") == token:
+            status.update(info)
+        return status
+
+    def _fixer_merge_prepare(self, raw):
+        if self.__class__.fixer_busy:
+            return {"ok": False, "message": "Another fixer action is already running."}
+        itch_token = self.__class__.fixer_status.get("token", "")
+        if not self.__class__.fixer_status.get("logged_in") or not itch_token:
+            return {"ok": False, "message": "Login with the fixer first."}
+        try:
+            parsed = _parse_fixer_credentials(raw)
+        except ValueError as exc:
+            return {"ok": False, "message": str(exc)}
+        if parsed["store"] == "itchio":
+            return {"ok": False, "message": "That's an itch.io link. Paste your main account here "
+                                             "(Steam, Epic, Microsoft, Google Play or Apple), not itch.io."}
+        with self.__class__.fixer_merge_lock:
+            self.__class__.fixer_merge = {}
+        self.__class__.fixer_busy = True
+        try:
+            itch_eos = _eos_auth("itchio", itch_token)
+            extra = {}
+            if parsed["name"]:
+                extra["name"] = parsed["name"]
+            if parsed["userhash"]:
+                extra["userhash"] = parsed["userhash"]
+            store = parsed["store"]
+            if store is None:
+                store = _detect_fixer_store(parsed["token"], extra or None)
+                if store == "itchio":
+                    return {"ok": False, "message": "That looks like an itch.io token. Paste your main account "
+                                                    "here (Steam, Epic, Microsoft, Google Play or Apple), not itch.io."}
+            main_eos = _eos_auth(store, parsed["token"], extra or None)
+            main_data = _eos_query_primary(main_eos)
+            if "itchio" in (main_data.get("platforms") or []):
+                return {"ok": False, "message": "Your itch.io account is already merged into that account."}
+            _eos_query_secondary(itch_eos, main_data.get("puid"))
+            main_label = _eos_platform_label(main_data.get("platform") or store)
+            summary = main_label + " (main, keeps everything)\n\u2193\nitch.io (receives the data)"
+            confirm_id = secrets.token_urlsafe(18)
+            with self.__class__.fixer_merge_lock:
+                self.__class__.fixer_merge = {
+                    "id": confirm_id,
+                    "created": time.time(),
+                    "primary": main_eos,
+                    "secondary": itch_eos,
+                    "secondary_platform_token": itch_token,
+                    "summary": summary,
+                }
+            return {"ok": True, "confirm_id": confirm_id, "summary": summary}
+        except Exception as exc:
+            return {"ok": False, "message": _eos_error_message(exc)}
+        finally:
+            self.__class__.fixer_busy = False
+
+    def _fixer_merge_confirm(self, confirm_id):
+        with self.__class__.fixer_merge_lock:
+            pending = dict(self.__class__.fixer_merge)
+            if not pending or not confirm_id or pending.get("id") != confirm_id:
+                return {"ok": False, "message": "That merge confirmation expired. Start again."}
+            if time.time() - pending.get("created", 0) > 600:
+                self.__class__.fixer_merge = {}
+                return {"ok": False, "message": "That merge confirmation expired. Start again."}
+            if self.__class__.fixer_busy:
+                return {"ok": False, "message": "Another fixer action is already running."}
+            self.__class__.fixer_busy = True
+            self.__class__.fixer_merge = {}
+        try:
+            result = _eos_merge(pending["primary"], pending["secondary"], "itchio",
+                                pending["secondary_platform_token"])
+            if "Success" not in str(result):
+                return {"ok": False, "message": "Unexpected response: " + str(result)[:160]}
+            return {"ok": True, "message": "Merged! Restart Among Us and your main account's progress, "
+                                           "stars and cosmetics will be on itch.io."}
+        except Exception as exc:
+            return {"ok": False, "message": _eos_error_message(exc)}
+        finally:
+            self.__class__.fixer_busy = False
+            with self.__class__.fixer_merge_lock:
+                self.__class__.fixer_merge = {}
+
+    def _fixer_merge_cancel(self, confirm_id):
+        with self.__class__.fixer_merge_lock:
+            if not confirm_id or self.__class__.fixer_merge.get("id") == confirm_id:
+                self.__class__.fixer_merge = {}
+        return {"ok": True}
+
+    def _fixer_unlink(self):
+        if self.__class__.fixer_busy:
+            return {"ok": False, "message": "Another fixer action is already running."}
+        token = self.__class__.fixer_status.get("token", "")
+        if not self.__class__.fixer_status.get("logged_in") or not token:
+            return {"ok": False, "message": "Login with the fixer first."}
+        with self.__class__.fixer_merge_lock:
+            self.__class__.fixer_merge = {}
+        self.__class__.fixer_busy = True
+        try:
+            eos = _eos_auth("itchio", token)
+            _eos_unlink(eos)
+            self.__class__.fixer_status.update({"among_us": "", "platforms": [], "eos_error": ""})
+            return {"ok": True, "message": "Unlinked! The itch.io side is gone. Launch Among Us to create "
+                                           "a fresh account, then merge again if needed."}
+        except Exception as exc:
+            return {"ok": False, "message": _eos_error_message(exc)}
+        finally:
+            self.__class__.fixer_busy = False
+
     def _detect_fixer_dir(self):
         custom = settings.get("fixer_custom_dir", "")
         if custom and os.path.isdir(custom):
@@ -1288,23 +1733,28 @@ class APIHandler(BaseHTTPRequestHandler):
         user = os.environ.get("USER", "user")
         return os.path.join(wine_prefix, "drive_c", "users", user, "AppData", "LocalLow", "Innersloth", "Among Us")
 
-    def _check_existing_fixer_token(self):
-        candidates = []
-        appdata_itch = os.path.join(self._fixer_target_dir(), "itch")
-        if os.path.exists(appdata_itch):
-            candidates.append(appdata_itch)
+    def _itch_candidates(self):
+        paths = [os.path.join(self._fixer_target_dir(), "itch")]
         game_dir = detect_game_dir()
         if game_dir:
-            candidates.append(os.path.join(game_dir, "itch"))
+            paths.append(os.path.join(game_dir, "itch"))
         custom_dir = settings.get("fixer_custom_dir", "")
         if custom_dir:
-            candidates.append(os.path.join(custom_dir, "itch"))
-        for f in candidates:
+            paths.append(os.path.join(custom_dir, "itch"))
+        return paths
+
+    def _check_existing_fixer_token(self):
+        for f in self._itch_candidates():
             if os.path.isfile(f):
                 try:
+                    secure.harden_token_file(f)
                     with open(f) as fh:
                         token = fh.read().strip()
                     if token:
+                        if self.__class__.fixer_status.get("token") != token:
+                            self.__class__.fixer_status.update({"among_us": "", "platforms": [], "eos_error": ""})
+                            with self.__class__.fixer_merge_lock:
+                                self.__class__.fixer_merge = {}
                         self.__class__.fixer_status["logged_in"] = True
                         self.__class__.fixer_status["token"] = token
                         user = _itch_profile(token)
@@ -1328,6 +1778,7 @@ class APIHandler(BaseHTTPRequestHandler):
         self.__class__.fixer_status["logged_in"] = False
         self.__class__.fixer_status["username"] = ""
         self.__class__.fixer_status["avatar_url"] = ""
+        self.__class__.fixer_status.update({"among_us": "", "platforms": [], "eos_error": ""})
 
     def _save_token_to_dir(self, custom_dir):
         if not custom_dir:
@@ -1335,10 +1786,7 @@ class APIHandler(BaseHTTPRequestHandler):
         token = self.__class__.fixer_status.get("token", "")
         if not token:
             return None
-        os.makedirs(custom_dir, exist_ok=True)
-        target = os.path.join(custom_dir, "itch")
-        with open(target, "w") as f:
-            f.write(token)
+        secure.write_token_file(os.path.join(custom_dir, "itch"), token)
         return token
 
     def _run_oauth_fixer(self):
@@ -1351,9 +1799,7 @@ class APIHandler(BaseHTTPRequestHandler):
             if token:
                 self.__class__.fixer_status["token"] = token
                 target_dir = self._fixer_target_dir()
-                os.makedirs(target_dir, exist_ok=True)
-                with open(os.path.join(target_dir, "itch"), "w") as f:
-                    f.write(token)
+                secure.write_token_file(os.path.join(target_dir, "itch"), token)
                 self._check_existing_fixer_token()
                 username = self.__class__.fixer_status.get("username", "User")
                 avatar_url = self.__class__.fixer_status.get("avatar_url", "")
@@ -1365,8 +1811,11 @@ class APIHandler(BaseHTTPRequestHandler):
                     accounts[idx]["token"] = token
                     accounts[idx]["avatar_url"] = avatar_url
                     accounts[idx]["username"] = username
+                    if not accounts[idx].get("id"):
+                        accounts[idx]["id"] = secure.account_id()
                 else:
-                    accounts.append({"token": token, "username": username, "avatar_url": avatar_url})
+                    accounts.append({"id": secure.account_id(), "token": token,
+                                     "username": username, "avatar_url": avatar_url})
                 settings["accounts"] = accounts
                 save_settings(settings)
         finally:
@@ -1389,13 +1838,12 @@ class APIHandler(BaseHTTPRequestHandler):
                 username = u.get("username") or u.get("display_name") or "User"
                 avatar_url = u.get("cover_url") or u.get("avatar_url") or ""
             accounts = list(settings.get("accounts", []))
-            accounts.append({"token": token, "username": username, "avatar_url": avatar_url})
+            accounts.append({"id": secure.account_id(), "token": token,
+                             "username": username, "avatar_url": avatar_url})
             settings["accounts"] = accounts
             save_settings(settings)
             target_dir = self._fixer_target_dir()
-            os.makedirs(target_dir, exist_ok=True)
-            with open(os.path.join(target_dir, "itch"), "w") as f:
-                f.write(token)
+            secure.write_token_file(os.path.join(target_dir, "itch"), token)
             self.__class__.fixer_status["token"] = token
             self.__class__.fixer_status["username"] = username
             self.__class__.fixer_status["avatar_url"] = avatar_url
@@ -1422,25 +1870,73 @@ class APIHandler(BaseHTTPRequestHandler):
     def _pkg_type(self):
         if sys.platform == "win32":
             return "exe"
+        if os.environ.get("APPIMAGE"):
+            return "appimage"
         if shutil.which("dpkg-deb"):
             return "deb"
         return "arch"
 
     def _version_key(self, v):
-        key = []
-        for part in str(v).lstrip("v").split("."):
-            num = ""
+        raw = str(v).strip().lstrip("vV")
+        base, _, revision = raw.partition("-")
+
+        def number(part):
+            digits = ""
             for ch in part:
                 if ch.isdigit():
-                    num += ch
+                    digits += ch
                 else:
                     break
-            key.append(int(num) if num else 0)
-        return tuple(key)
+            return int(digits) if digits else 0
+
+        return (tuple(number(part) for part in base.split(".")), number(revision))
+
+    def _asset_version(self, name, pkg):
+        if pkg == "arch":
+            match = re.search(r"rigby-launcher-(.+?)-(?:any|x86_64)\.pkg\.tar\.", name or "")
+        elif pkg == "deb":
+            match = re.search(r"rigby-launcher_+(.+?)_(?:all|amd64|any)\.deb$", name or "")
+        elif pkg == "appimage":
+            match = re.search(r"rigby-launcher-(.+?)-(?:x86_64|aarch64)\.AppImage$", name or "")
+        else:
+            match = None
+        return match.group(1) if match else ""
+
+    def _installed_launcher_version(self):
+        local_root = os.path.join(HOME, ".local", "share", "rigby-launcher")
+        module_path = os.path.abspath(__file__)
+        appdir = os.environ.get("APPDIR", "")
+        markers = []
+        if module_path == local_root or module_path.startswith(local_root + os.sep):
+            markers.append(os.path.join(local_root, "VERSION"))
+        if appdir:
+            markers.append(os.path.join(appdir, "usr", "share", "rigby-launcher", "VERSION"))
+        for marker in markers:
+            try:
+                with open(marker, encoding="utf-8") as f:
+                    version = f.read().strip()
+                if version:
+                    return version
+            except Exception:
+                pass
+        pkg = self._pkg_type()
+        try:
+            if pkg == "arch" and shutil.which("pacman"):
+                out = subprocess.run(["pacman", "-Q", "rigby-launcher"], capture_output=True, text=True, timeout=5)
+                if out.returncode == 0:
+                    return out.stdout.split()[-1]
+            elif pkg == "deb" and shutil.which("dpkg-query"):
+                out = subprocess.run(["dpkg-query", "-W", "-f=${Version}", "rigby-launcher"], capture_output=True, text=True, timeout=5)
+                if out.returncode == 0 and out.stdout.strip():
+                    return out.stdout.strip()
+        except Exception:
+            pass
+        return LAUNCHER_VERSION
 
     def _launcher_latest(self):
         pkg = self._pkg_type()
-        result = {"available": False, "pkg_type": pkg, "current_version": LAUNCHER_VERSION,
+        current = self._installed_launcher_version()
+        result = {"available": False, "pkg_type": pkg, "current_version": current,
                   "latest_version": None, "asset_name": None, "download_url": None}
         try:
             import requests
@@ -1449,17 +1945,19 @@ class APIHandler(BaseHTTPRequestHandler):
                 return result
             rel = r.json()
             tag = rel.get("tag_name", "")
-            latest = tag.split("_", 1)[-1] if "_" in tag else tag
-            suffix_map = {"deb": ".deb", "arch": ".pkg.tar.zst", "exe": ".exe"}
+            tag_version = tag.split("_", 1)[-1] if "_" in tag else tag
+            suffix_map = {"deb": ".deb", "arch": ".pkg.tar.zst", "exe": ".exe", "appimage": ".AppImage"}
             suffix = suffix_map.get(pkg, "")
             asset = None
             if suffix:
                 asset = next((a for a in rel.get("assets", []) if a["name"].endswith(suffix)), None)
+            asset_version = self._asset_version(asset["name"], pkg) if asset else ""
+            latest = asset_version or tag_version
             result["latest_version"] = latest
             if asset:
                 result["asset_name"] = asset["name"]
                 result["download_url"] = asset["browser_download_url"]
-                if self._version_key(latest) > self._version_key(LAUNCHER_VERSION):
+                if self._version_key(latest) > self._version_key(current):
                     result["available"] = True
         except Exception:
             pass
@@ -1473,6 +1971,36 @@ class APIHandler(BaseHTTPRequestHandler):
             for f in files:
                 shutil.copy2(os.path.join(root, f), os.path.join(target, f))
 
+    def _write_local_launcher_entry(self, binp):
+        desktop_dir = os.path.join(HOME, ".local", "share", "applications")
+        os.makedirs(desktop_dir, exist_ok=True)
+        entry = os.path.join(desktop_dir, "rigby-launcher.desktop")
+        with open(entry, "w", encoding="utf-8") as f:
+            f.write("[Desktop Entry]\n")
+            f.write("Name=Rigby Launcher\n")
+            f.write("Comment=Launch and manage Among Us\n")
+            f.write('Exec="%s"\n' % binp)
+            f.write('TryExec="%s"\n' % binp)
+            f.write("Icon=rigby-launcher\n")
+            f.write("Terminal=false\n")
+            f.write("Type=Application\n")
+            f.write("Categories=Game;\n")
+
+    def _install_local_launcher(self, src_usr, version):
+        local = os.path.join(HOME, ".local")
+        share = os.path.join(local, "share", "rigby-launcher")
+        binp = os.path.join(local, "bin", "rigby-launcher")
+        self._copy_tree(src_usr, local)
+        os.makedirs(os.path.dirname(binp), exist_ok=True)
+        with open(binp, "w") as bf:
+            bf.write("#!/bin/sh\nexec env PYTHONPATH=\"" + share + "\" python3 -m rigby_launcher \"$@\"\n")
+        os.chmod(binp, 0o755)
+        if version:
+            os.makedirs(share, exist_ok=True)
+            with open(os.path.join(share, "VERSION"), "w", encoding="utf-8") as f:
+                f.write(str(version).strip() + "\n")
+        self._write_local_launcher_entry(binp)
+
     def _launcher_install(self):
         info = self._launcher_latest()
         if not info.get("download_url"):
@@ -1485,6 +2013,24 @@ class APIHandler(BaseHTTPRequestHandler):
             if not ok:
                 return {"ok": False, "message": "Launcher download failed: " + (msg or "network error. Check your connection and the GitHub release.")}
             tmp.close()
+            if info["pkg_type"] == "appimage":
+                target = os.environ.get("APPIMAGE", "")
+                if not target or not os.path.isfile(target):
+                    return {"ok": False, "message": "Could not locate the running AppImage. Download the latest AppImage from GitHub Releases."}
+                if not os.access(os.path.dirname(target), os.W_OK):
+                    return {"ok": False, "message": "The AppImage folder is not writable. Download the latest AppImage from GitHub Releases and replace it manually."}
+                new_path = target + ".new"
+                try:
+                    shutil.copy2(tmp.name, new_path)
+                    os.chmod(new_path, 0o755)
+                    os.replace(new_path, target)
+                except Exception as e:
+                    try:
+                        os.unlink(new_path)
+                    except Exception:
+                        pass
+                    return {"ok": False, "message": "AppImage update failed: " + str(e)[:200]}
+                return {"ok": True, "message": f"Updated to {info.get('latest_version')}. Restart Rigby Launcher to use the new build.", "version": info.get("latest_version")}
             if info["pkg_type"] == "arch":
                 rc = subprocess.run(["tar", "-xf", tmp.name, "-C", staging], capture_output=True, text=True, timeout=180)
             elif info["pkg_type"] == "deb":
@@ -1503,16 +2049,9 @@ class APIHandler(BaseHTTPRequestHandler):
                 binp = os.path.join("/usr", "bin", "rigby-launcher")
                 if os.path.exists(binp):
                     os.chmod(binp, 0o755)
-                return {"ok": True, "message": f"Launcher updated to {info.get('latest_version')}. Restart the launcher to use it.", "version": info.get("latest_version")}
-            local = os.path.join(HOME, ".local")
-            self._copy_tree(src_usr, local)
-            binp = os.path.join(local, "bin", "rigby-launcher")
-            os.makedirs(os.path.dirname(binp), exist_ok=True)
-            share = os.path.join(local, "share", "rigby-launcher")
-            with open(binp, "w") as bf:
-                bf.write("#!/bin/sh\nexec env PYTHONPATH=\"" + share + "\" python3 -m rigby_launcher \"$@\"\n")
-            os.chmod(binp, 0o755)
-            return {"ok": True, "message": f"Updated to {info.get('latest_version')} into ~/.local. Restart the launcher with ~/.local/bin/rigby-launcher.", "version": info.get("latest_version")}
+                return {"ok": True, "message": f"Updated to {info.get('latest_version')}. Restart Rigby Launcher to use the new build.", "version": info.get("latest_version")}
+            self._install_local_launcher(src_usr, info.get("latest_version"))
+            return {"ok": True, "message": f"Updated to {info.get('latest_version')}. Restart Rigby Launcher to use the new build.", "version": info.get("latest_version")}
         except Exception as e:
             return {"ok": False, "message": f"Update failed: {e}"}
         finally:

@@ -1,0 +1,4 @@
+#!/bin/sh
+HERE=$(dirname "$(readlink -f "$0")")
+export PYTHONPATH="$HERE/usr/share/rigby-launcher${PYTHONPATH:+:$PYTHONPATH}"
+exec python3 -m rigby_launcher "$@"
