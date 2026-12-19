@@ -2,7 +2,7 @@
 
 Rigby Launcher sends one anonymous install event when a new installation
 starts. The event only says that a new installation started. It does not
-include your name, itch.io account, game data, settings, installed mods, or a
+include your name, epic games account, game data, settings, installed mods, or a
 persistent identifier.
 
 On first launch, a prompt lets you choose whether to include your operating
