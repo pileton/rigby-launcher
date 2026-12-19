@@ -1,5 +1,6 @@
 import os
 import re
+import base64
 import secrets
 import signal
 import sys
@@ -34,6 +35,21 @@ EOS_BACKEND_HEADERS = {
     "Referer": "https://accounts.innersloth.com/",
 }
 EOS_STORES = ["steam", "epic", "microsoft", "google", "apple", "itchio"]
+
+# Epic Games sign-in (public launcher client; overridable for a private client).
+EPIC_CLIENT_ID = os.environ.get("RIGBY_EPIC_CLIENT_ID", "34a02cf8f4414e29b15921876da36f9a")
+EPIC_CLIENT_SECRET = os.environ.get("RIGBY_EPIC_CLIENT_SECRET", "daafbccc737745039dffe53d94fc76cf")
+EPIC_DEVICE_AUTH_URL = "https://api.epicgames.dev/epic/oauth/v1/deviceAuthorization"
+EPIC_TOKEN_URL = "https://api.epicgames.dev/epic/oauth/v1/token"
+EPIC_USERINFO_URL = "https://api.epicgames.dev/epic/oauth/v2/userInfo"
+EPIC_ACTIVATE_URL = "https://www.epicgames.com/activate"
+EPIC_PROFILE_GRAPHQL_URL = "https://store.epicgames.com/graphql"
+EPIC_PROFILE_QUERY = (
+    "query playerProfile($epicAccountId: String!) { PlayerProfile { playerProfile(epicAccountId: $epicAccountId) { "
+    "avatar { small medium large } } } }"
+)
+EPIC_AVATAR_TTL = 6 * 3600
+EPIC_AVATAR_RETRY_TTL = 300
 EOS_PLATFORM_LABELS = {
     "itchio": "itch.io", "itch": "itch.io",
     "steam": "Steam",
@@ -48,9 +64,10 @@ EOS_PLATFORM_LABELS = {
 }
 
 LAUNCHER_REPO = "pileton/rigby-launcher"
-LAUNCHER_VERSION = "0.9"
+LAUNCHER_VERSION = "1.0"
 
 RELEASES = {
+    "19.1s": "https://github.com/RBLXShadowScripts/AULStorageUnit/releases/download/19.1s/app.zip",
     "19I": "https://github.com/jogamerforgames2021/AmongUsLauncherNew/releases/download/19I/app.zip",
     "18I": "https://github.com/jogamerforgames2021/AmongUsLauncherNew/releases/download/18I/app.zip",
     "17.4I": "https://github.com/jogamerforgames2021/AmongUsLauncherNew/releases/download/17.4I/app.zip",
@@ -66,6 +83,7 @@ RELEASES = {
 }
 
 BUILTIN_RELEASES = dict(RELEASES)
+SUPPORTED_GAME_VERSION = "19.1s"
 
 CATALOG_URL = os.environ.get(
     "RIGBY_CATALOG_URL",
@@ -103,11 +121,11 @@ def _catalog_version_key(version):
         key.append(int(num) if num else 0)
     return tuple(key)
 
-selected_version = "19I"
+selected_version = SUPPORTED_GAME_VERSION
 latest_release_tag = None
 
 LAUNCHER_REPO = "pileton/rigby-launcher"
-LAUNCHER_VERSION = "0.9"
+LAUNCHER_VERSION = "1.0"
 BEPINEX_REPO = "BepInEx/BepInEx"
 USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.6 (KHTML, like Gecko) Chrome/120.0 Safari/537.6"
 
@@ -140,7 +158,7 @@ def _download(url, dest_path):
         resp = _http_get(url, stream=True, timeout=(15, 180))
         resp.raise_for_status()
         with open(dest_path, "wb") as f:
-            for chunk in resp.iter_content(chunk_size=8192):
+            for chunk in resp.iter_content(chunk_size=65536):
                 if chunk:
                     f.write(chunk)
         return True, ""
@@ -180,11 +198,16 @@ MODS = [
     {
         "id": "malum",
         "name": "Malum",
-        "version": "19I",
+        "version": ["19.1s"],
         "categories": ["Menu"],
-        "description": "Malum mod menu for Among Us (latest release).",
+        "description": "Malum mod menu for Among Us (19.1s).",
         "image": "https://files.catbox.moe/sg12ea.png",
-        "url": "https://github.com/scp222thj/MalumMenu/releases/download/v3.3.1/MalumMenu-3.3.1.dll",
+        "url": "https://github.com/scp222thj/MalumMenu/releases/download/v3.4.0/MalumMenu-3.4.0.dll",
+        "bepinex": {
+            "version": "6.0.0-be.785",
+            "win_x86": "https://github.com/MrDiamond64/Hydra/releases/download/v2.2.0/BepInEx-Unity.IL2CPP-win-x86-6.0.0-be.785%2B6abdba4.zip",
+            "win_x64": "https://github.com/MrDiamond64/Hydra/releases/download/v2.2.0/BepInEx-Unity.IL2CPP-win-x64-6.0.0-be.785%2B6abdba4.zip",
+        },
     },
     {
         "id": "aunlocker",
@@ -194,6 +217,11 @@ MODS = [
         "description": "AUnlocker - unlocks all hats, pets, skins and visors locally. Compatible with game version 19I.",
         "image": "https://files.catbox.moe/dqmtno.png",
         "url": "https://github.com/astra1dev/AUnlocker/releases/download/v1.3.2/AUnlocker_v1.3.2.dll",
+        "bepinex": {
+            "version": "6.0.0-be.785",
+            "win_x86": "https://github.com/MrDiamond64/Hydra/releases/download/v2.2.0/BepInEx-Unity.IL2CPP-win-x86-6.0.0-be.785%2B6abdba4.zip",
+            "win_x64": "https://github.com/MrDiamond64/Hydra/releases/download/v2.2.0/BepInEx-Unity.IL2CPP-win-x64-6.0.0-be.785%2B6abdba4.zip",
+        },
     },
     {
         "id": "nocturne",
@@ -203,6 +231,11 @@ MODS = [
         "description": "Nocturne Menu for Among Us.",
         "image": "https://files.catbox.moe/ayrghi.png",
         "url": "https://files.catbox.moe/399iks.dll",
+        "bepinex": {
+            "version": "6.0.0-be.785",
+            "win_x86": "https://github.com/MrDiamond64/Hydra/releases/download/v2.2.0/BepInEx-Unity.IL2CPP-win-x86-6.0.0-be.785%2B6abdba4.zip",
+            "win_x64": "https://github.com/MrDiamond64/Hydra/releases/download/v2.2.0/BepInEx-Unity.IL2CPP-win-x64-6.0.0-be.785%2B6abdba4.zip",
+        },
     },
 ]
 
@@ -212,6 +245,19 @@ ICON_CACHE_DIR = os.path.join(HOME, ".cache", "rigby-launcher", "icons")
 def _icon_hash(url):
     return hashlib.sha1(url.encode("utf-8")).hexdigest()[:16]
 
+
+_WINE_VERSION_CACHE = {}
+_ITCH_PROFILE_CACHE = {"token": "", "user": {}, "at": 0.0}
+_LAUNCHER_CACHE_LOCK = threading.Lock()
+_LAUNCHER_INSTALLED_CACHE = {"pkg": "", "at": 0.0, "version": ""}
+_LAUNCHER_RELEASE_CACHE = {"at": 0.0, "release": None}
+LAUNCHER_CACHE_TTL = 300.0
+
+
+def _clear_launcher_cache():
+    with _LAUNCHER_CACHE_LOCK:
+        _LAUNCHER_INSTALLED_CACHE.update(pkg="", at=0.0, version="")
+        _LAUNCHER_RELEASE_CACHE.update(at=0.0, release=None)
 
 ICON_URLS = {}
 for _m in MODS:
@@ -255,6 +301,263 @@ def _eos_error_message(exc):
     msg = str(exc).strip() or "Unknown error."
     msg = re.sub(r"((?:access_)?token=)[^&\s'\"]+", r"\1...", msg)
     return msg[:300]
+
+
+# Epic Games device-code sign-in. The browser code stays on the launcher side;
+# the access token is stored encrypted and never sent back to the page.
+EPIC_LOGIN = {
+    "device_code": "",
+    "user_code": "",
+    "interval": 5,
+    "expires_at": 0.0,
+    "verification_uri": EPIC_ACTIVATE_URL,
+}
+_epic_login_lock = threading.Lock()
+_epic_avatar_lock = threading.Lock()
+_EPIC_AVATAR_STATE = {"checked": 0.0, "busy": False}
+
+
+def _fetch_epic_avatar_url(account_id):
+    """Read the real Epic profile picture URL for an Epic account id."""
+    if not account_id:
+        return ""
+    payload = {"query": EPIC_PROFILE_QUERY, "variables": {"epicAccountId": account_id}}
+    headers = {
+        "User-Agent": ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
+                       "Chrome/131.0.0.0 Safari/537.36"),
+        "Accept": "application/json", "Content-Type": "application/json",
+        "Accept-Language": "en-US,en;q=0.9",
+        "Origin": "https://store.epicgames.com", "Referer": "https://store.epicgames.com/",
+        "sec-ch-ua": '"Google Chrome";v="131", "Chromium";v="131", "Not_A Brand";v="24"',
+        "sec-ch-ua-mobile": "?0", "sec-ch-ua-platform": '"Linux"',
+        "sec-fetch-dest": "empty", "sec-fetch-mode": "cors", "sec-fetch-site": "same-origin",
+    }
+    data = None
+    try:
+        import requests
+        r = requests.post(EPIC_PROFILE_GRAPHQL_URL, headers=headers, json=payload, timeout=(8, 20))
+        if r.status_code == 200:
+            data = r.json()
+    except Exception as exc:
+        log("epic: avatar lookup failed: %s" % exc)
+        return ""
+    profile = (((data or {}).get("data") or {}).get("PlayerProfile") or {}).get("playerProfile") or {}
+    avatar = profile.get("avatar") or {}
+    for key in ("medium", "large", "small"):
+        url = avatar.get(key) or ""
+        if isinstance(url, str) and url.startswith(("http://", "https://")):
+            return url
+    return ""
+
+
+def _epic_avatar_needs_refresh(force=False):
+    epic = settings.get("epic") or {}
+    if not epic.get("account_id"):
+        return False
+    if force:
+        return True
+    age = time.time() - _EPIC_AVATAR_STATE["checked"]
+    if epic.get("avatar_url"):
+        return age > EPIC_AVATAR_TTL
+    return age > EPIC_AVATAR_RETRY_TTL
+
+
+def _refresh_epic_avatar(force=False):
+    epic = settings.get("epic") or {}
+    account_id = epic.get("account_id", "")
+    if not account_id or not _epic_avatar_needs_refresh(force):
+        return epic.get("avatar_url", "")
+    with _epic_avatar_lock:
+        if _EPIC_AVATAR_STATE["busy"]:
+            return epic.get("avatar_url", "")
+        _EPIC_AVATAR_STATE["busy"] = True
+    try:
+        url = _fetch_epic_avatar_url(account_id)
+        if url:
+            cur = settings.get("epic") or {}
+            if cur.get("account_id") == account_id:
+                cur["avatar_url"] = url
+                settings["epic"] = cur
+                save_settings(settings)
+                log("epic: profile picture updated")
+        return url or epic.get("avatar_url", "")
+    except Exception as exc:
+        log("epic: avatar update failed: %s" % exc)
+        return epic.get("avatar_url", "")
+    finally:
+        _EPIC_AVATAR_STATE["checked"] = time.time()
+        with _epic_avatar_lock:
+            _EPIC_AVATAR_STATE["busy"] = False
+
+
+def _trigger_epic_avatar_refresh(block=False, force=False):
+    if not _epic_avatar_needs_refresh(force):
+        return
+    if block:
+        _refresh_epic_avatar(force)
+    else:
+        threading.Thread(target=_refresh_epic_avatar, args=(force,), daemon=True).start()
+
+
+def _epic_auth_headers():
+    raw = (EPIC_CLIENT_ID + ":" + EPIC_CLIENT_SECRET).encode("utf-8")
+    return {"Authorization": "Basic " + base64.b64encode(raw).decode("ascii"),
+            "Content-Type": "application/x-www-form-urlencoded",
+            "Accept": "application/json"}
+
+
+def _epic_login_start():
+    import requests
+    try:
+        r = requests.post(EPIC_DEVICE_AUTH_URL, headers=_epic_auth_headers(),
+                          data={"client_id": EPIC_CLIENT_ID, "scope": "basic_profile"},
+                          timeout=(10, 25))
+        if r.status_code != 200:
+            raise RuntimeError("Epic sign-in failed (%d): %s" % (r.status_code, r.text[:150]))
+        data = r.json()
+        device_code = data.get("device_code", "")
+        user_code = data.get("user_code", "")
+        if not device_code or not user_code:
+            raise RuntimeError("Epic did not return a device code.")
+        uri = (data.get("verification_uri_complete")
+               or data.get("verification_uri") or EPIC_ACTIVATE_URL)
+        interval = max(3, min(10, int(data.get("interval", 5))))
+        with _epic_login_lock:
+            EPIC_LOGIN.update({
+                "device_code": device_code,
+                "user_code": user_code,
+                "interval": interval,
+                "expires_at": time.time() + int(data.get("expires_in", 600)),
+                "verification_uri": uri,
+            })
+        log("epic: device code issued (user code %s)" % user_code)
+        opened = _epic_open_browser(uri)
+        copied = _epic_copy_code(user_code)
+        return {"ok": True, "user_code": user_code, "verification_uri": uri,
+                "browser_opened": opened, "code_copied": copied, "interval": interval}
+    except Exception as exc:
+        return {"ok": False, "message": _eos_error_message(exc)}
+
+
+def _epic_copy_code(code):
+    """Put the device code on the desktop clipboard from the launcher process."""
+    if not code:
+        return False
+
+    def do_copy():
+        try:
+            clip = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
+            clip.set_text(code, -1)
+            clip.store()
+            log("epic: device code copied to clipboard")
+        except Exception as e:
+            log("epic: clipboard copy failed: %s" % e)
+        return False  # run once
+
+    try:
+        import gi
+        gi.require_version("Gtk", "3.0")
+        gi.require_version("Gdk", "3.0")
+        from gi.repository import Gtk, Gdk, GLib
+        # The HTTP request runs on a worker thread; GTK must be touched on the
+        # main thread that owns the launcher's GLib main loop.
+        GLib.idle_add(do_copy)
+        return True
+    except Exception as e:
+        log("epic: clipboard copy failed: %s" % e)
+        return False
+
+
+def _epic_open_browser(uri=None):
+    if not uri:
+        with _epic_login_lock:
+            uri = EPIC_LOGIN.get("verification_uri", "")
+    if not uri:
+        return False
+    try:
+        return bool(webbrowser.open(uri))
+    except Exception as e:
+        log("epic: could not open browser: %s" % e)
+        return False
+
+
+def _epic_login_poll():
+    import requests
+    with _epic_login_lock:
+        device_code = EPIC_LOGIN.get("device_code", "")
+        expires_at = EPIC_LOGIN.get("expires_at", 0.0)
+    if not device_code:
+        return {"ok": False, "message": "No Epic sign-in is in progress."}
+    if time.time() > expires_at:
+        with _epic_login_lock:
+            EPIC_LOGIN["device_code"] = ""
+            EPIC_LOGIN["user_code"] = ""
+        return {"ok": False, "message": "That Epic sign-in code expired. Start again."}
+    try:
+        r = requests.post(EPIC_TOKEN_URL, headers=_epic_auth_headers(),
+                          data={"grant_type": "device_code", "device_code": device_code,
+                                "client_id": EPIC_CLIENT_ID},
+                          timeout=(10, 25))
+        if r.status_code == 200:
+            token = (r.json() or {}).get("access_token", "")
+            if not token:
+                raise RuntimeError("Epic returned an empty access token.")
+            name = account_id = avatar_url = ""
+            try:
+                ui = requests.get(EPIC_USERINFO_URL,
+                                  headers={"Authorization": "Bearer " + token}, timeout=10)
+                if ui.status_code == 200:
+                    info = ui.json() or {}
+                    name = info.get("displayName") or info.get("preferred_username") or ""
+                    account_id = info.get("sub") or info.get("account_id") or ""
+                    picture = info.get("picture") or info.get("avatar_url") or info.get("avatar") or ""
+                    if isinstance(picture, str) and picture.startswith(("http://", "https://")):
+                        avatar_url = picture
+            except Exception:
+                pass
+            with _epic_login_lock:
+                EPIC_LOGIN["device_code"] = ""
+                EPIC_LOGIN["user_code"] = ""
+            settings["epic"] = {"token": token, "name": name, "account_id": account_id,
+                                "avatar_url": avatar_url}
+            save_settings(settings)
+            if account_id:
+                try:
+                    _refresh_epic_avatar(force=True)
+                except Exception:
+                    pass
+            log("epic: signed in as %s" % (name or account_id or "unknown"))
+            return {"ok": True, "name": name, "account_id": account_id}
+        payload = {}
+        try:
+            payload = r.json() or {}
+        except Exception:
+            pass
+        err = str(payload.get("error", "") or "")
+        if not err:
+            # Epic's OAuth v1 device flow returns errorCode (e.g.
+            # "errors.com.epicgames.account.oauth.authorization_pending")
+            # without the usual "error" field while approval is pending.
+            err = str(payload.get("errorCode", "") or "").rsplit(".", 1)[-1]
+        if not err and "pending" in str(payload.get("errorMessage", "")).lower():
+            err = "authorization_pending"
+        if err in ("authorization_pending", "slow_down"):
+            return {"ok": False, "pending": True}
+        msg = {
+            "expired_token": "That Epic sign-in code expired. Start again.",
+            "access_denied": "Epic sign-in was cancelled.",
+            "invalid_grant": "That Epic sign-in code expired or was already used. Start again.",
+            "invalid_client": "Epic rejected the launcher's sign-in client. Set "
+                              "RIGBY_EPIC_CLIENT_ID / RIGBY_EPIC_CLIENT_SECRET to your own Epic client.",
+        }.get(err, "Epic sign-in failed (%d): %s" % (r.status_code, r.text[:150]))
+        log("epic: poll failed (%s): %s" % (err or r.status_code, r.text[:200]))
+        with _epic_login_lock:
+            EPIC_LOGIN["device_code"] = ""
+            EPIC_LOGIN["user_code"] = ""
+        return {"ok": False, "message": msg}
+    except Exception as exc:
+        log("epic: poll error: %s" % exc)
+        return {"ok": False, "message": _eos_error_message(exc)}
 
 
 def _eos_auth(store, token, extra=None):
@@ -477,7 +780,7 @@ def _apply_catalog(data):
     for version in sorted(merged, key=_catalog_version_key, reverse=True):
         RELEASES[version] = merged[version]
     if selected_version not in RELEASES:
-        selected_version = next(iter(RELEASES), "19I")
+        selected_version = next(iter(RELEASES), SUPPORTED_GAME_VERSION)
 
     MODS[:] = [dict(m) for m in BUILTIN_MODS]
     mods = data.get("mods", [])
@@ -643,8 +946,9 @@ SETTINGS_DEFAULTS = {
     "installed_version": "",
     "fixer_done": False,
     "accounts": [],
+    "epic": {},
     "installed_mods": [],
-    "selected_version": "19I",
+    "selected_version": SUPPORTED_GAME_VERSION,
 }
 
 _SETTINGS_EXISTED = os.path.exists(SETTINGS_FILE)
@@ -830,9 +1134,99 @@ def _looks_like_game_process(pid, args):
     return False
 
 
-def _au_game_procs(strict=False):
-    if os.name == "nt":
-        return []
+_PROC_STAT_LOCK = threading.Lock()
+_PROC_CPU_PREV = {}
+_PROC_PAGE_SIZE = os.sysconf("SC_PAGE_SIZE") if hasattr(os, "sysconf") else 4096
+_PROC_CLK_TCK = os.sysconf("SC_CLK_TCK") if hasattr(os, "sysconf") else 100
+
+
+def _read_proc_stat(pid):
+    """Read /proc/<pid>/stat as (comm, cpu_ticks, rss_bytes, start_ticks)."""
+    try:
+        with open("/proc/%d/stat" % pid, "rb") as f:
+            raw = f.read(4096).decode("utf-8", "replace")
+    except Exception:
+        return None
+    open_at = raw.find("(")
+    close_at = raw.rfind(")")
+    if open_at < 0 or close_at <= open_at:
+        return None
+    comm = raw[open_at + 1:close_at]
+    fields = raw[close_at + 2:].split()
+    if len(fields) < 22:
+        return None
+    try:
+        ticks = int(fields[11]) + int(fields[12])
+        start_ticks = int(fields[19])
+        rss = int(fields[21]) * _PROC_PAGE_SIZE
+    except (ValueError, IndexError):
+        return None
+    return comm, ticks, rss, start_ticks
+
+
+def _read_proc_cmdline(pid):
+    try:
+        with open("/proc/%d/cmdline" % pid, "rb") as f:
+            raw = f.read(8192)
+        return raw.replace(b"\x00", b" ").decode("utf-8", "replace").strip()
+    except Exception:
+        return ""
+
+
+def _proc_cpu_percent(pid, ticks, start_ticks, now=None):
+    """CPU use since the previous sample; lifetime average on the first sample."""
+    now = time.time() if now is None else now
+    key = (pid, start_ticks)
+    with _PROC_STAT_LOCK:
+        prev = _PROC_CPU_PREV.get(key)
+        _PROC_CPU_PREV[key] = (ticks, now)
+    if prev is not None and now - prev[1] > 0.001:
+        pct = (ticks - prev[0]) / _PROC_CLK_TCK / (now - prev[1]) * 100.0
+    else:
+        try:
+            with open("/proc/uptime") as f:
+                uptime = float(f.read().split()[0])
+            elapsed = max(0.001, uptime - start_ticks / _PROC_CLK_TCK)
+            pct = ticks / _PROC_CLK_TCK / elapsed * 100.0
+        except Exception:
+            pct = 0.0
+    return max(0.0, pct)
+
+
+def _au_game_procs_proc(strict=False):
+    self_pid = os.getpid()
+    res = []
+    for name in os.listdir("/proc"):
+        if not name.isdigit():
+            continue
+        pid = int(name)
+        if pid == self_pid:
+            continue
+        args = _read_proc_cmdline(pid)
+        if not args:
+            continue
+        low = args.lower()
+        if "rigby" in low or "amongus-launcher" in low:
+            continue
+        if "among us" not in low and "amongus.exe" not in low and "amogus" not in low:
+            continue
+        info = _read_proc_stat(pid)
+        if not info:
+            continue
+        comm, ticks, rss, start_ticks = info
+        if strict and not _looks_like_game_process(pid, args):
+            continue
+        pct = 0.0 if strict else _proc_cpu_percent(pid, ticks, start_ticks)
+        res.append((pid, pct, rss, args))
+    cutoff = time.time() - 300.0
+    with _PROC_STAT_LOCK:
+        stale = [k for k, v in _PROC_CPU_PREV.items() if v[1] < cutoff]
+        for k in stale:
+            _PROC_CPU_PREV.pop(k, None)
+    return res
+
+
+def _au_game_procs_ps(strict=False):
     try:
         out = subprocess.run(["ps", "-eo", "pid=,pcpu=,rss=,args="],
                              capture_output=True, text=True, timeout=5).stdout
@@ -860,9 +1254,20 @@ def _au_game_procs(strict=False):
                 pass
     return res
 
+
+def _au_game_procs(strict=False):
+    if os.name == "nt":
+        return []
+    if os.path.isdir("/proc"):
+        try:
+            return _au_game_procs_proc(strict)
+        except Exception:
+            pass
+    return _au_game_procs_ps(strict)
+
 _last_launch_ts = 0.0
 
-LAUNCH_VERIFY_TIMEOUT = float(os.environ.get("RIGBY_LAUNCH_TIMEOUT", "45"))
+LAUNCH_VERIFY_TIMEOUT = float(os.environ.get("RIGBY_LAUNCH_TIMEOUT", "90"))
 LAUNCH_LOG_DIR = os.path.join(DATA_DIR, "logs")
 LAUNCH_STATE = {
     "id": "",
@@ -962,7 +1367,7 @@ def launch_status(launch_id=""):
 
 def _watch_game_exit(launch_id):
     while True:
-        time.sleep(5)
+        time.sleep(2)
         if _au_game_procs(strict=True):
             continue
         with _launch_lock:
@@ -970,6 +1375,127 @@ def _watch_game_exit(launch_id):
                 LAUNCH_STATE.update({"status": "idle", "pids": [], "message": ""})
         log("launch %s: game exited" % launch_id)
         return
+
+
+def _usable_display():
+    """Pick an X display Wine can actually connect to (env first, then common ones)."""
+    candidates = [os.environ.get("DISPLAY", ""), ":0", ":1", ":2"]
+    for display in candidates:
+        if not display:
+            continue
+        try:
+            env = dict(os.environ)
+            env["DISPLAY"] = display
+            r = subprocess.run(["xdpyinfo", "-display", display], stdout=subprocess.DEVNULL,
+                               stderr=subprocess.DEVNULL, env=env, timeout=3)
+            if r.returncode == 0:
+                return display
+        except Exception:
+            pass
+    return os.environ.get("DISPLAY") or ":0"
+
+
+def _saved_epic_token_valid(game_dir):
+    """True when ShadowSlime/token.dat holds an unexpired Epic refresh token."""
+    path = os.path.join(game_dir, "ShadowSlime", "token.dat")
+    try:
+        with open(path, "rb") as f:
+            token = bytes(b ^ 0xAA for b in f.read()).decode("ascii")
+        payload = token.split(".")[1]
+        payload += "=" * (-len(payload) % 4)
+        exp = float(json.loads(base64.urlsafe_b64decode(payload)).get("exp", 0))
+        return exp > time.time() + 86400
+    except Exception:
+        return False
+
+
+def _ensure_epic_autologin(game_dir):
+    """Make EpicFix reuse the saved refresh token instead of the browser login flow.
+
+    ShadowFix copies ShadowFix.ini to EpicFix.ini on every launch, so ShadowFix.ini is
+    the config that controls the game's Epic login. With IngameAuth=true EpicFix logs
+    in with EOS_LCT_RefreshToken using ShadowSlime/token.dat (and saves the rotated
+    token back); without it EpicFix always starts the browser/device-code flow.
+    """
+    if not any(os.path.exists(os.path.join(game_dir, n))
+               for n in ("ShadowFix.ini", "ShadowFix64.dll", "EpicFix.ini")):
+        return
+    path = os.path.join(game_dir, "ShadowFix.ini")
+    try:
+        with open(path, "r", encoding="utf-8", errors="replace") as f:
+            text = f.read()
+    except OSError:
+        text = "[Info]\r\nId=4375\r\n\r\n[EOS]\r\nSaveToken=true\r\n"
+    newline = "\r\n" if "\r\n" in text else "\n"
+    out = []
+    in_eos = False
+    found_eos = False
+    seen = set()
+
+    def flush_missing():
+        for key in ("IngameAuth", "SaveToken"):
+            if key.lower() not in seen:
+                out.append("%s=true" % key)
+
+    for line in text.splitlines():
+        s = line.strip()
+        if s.startswith("[") and s.endswith("]"):
+            if in_eos:
+                flush_missing()
+            in_eos = s.lower() == "[eos]"
+            if in_eos:
+                found_eos = True
+                seen = set()
+            out.append(line)
+            continue
+        if in_eos and "=" in s:
+            key = s.split("=", 1)[0].strip().lower()
+            if key == "ingameauth":
+                out.append("IngameAuth=true")
+                seen.add("ingameauth")
+                continue
+            if key == "savetoken":
+                out.append("SaveToken=true")
+                seen.add("savetoken")
+                continue
+        out.append(line)
+    if in_eos:
+        flush_missing()
+    elif not found_eos:
+        if out and out[-1].strip():
+            out.append("")
+        out.append("[EOS]")
+        out.append("IngameAuth=true")
+        out.append("SaveToken=true")
+    updated = newline.join(out) + newline
+    if updated != text:
+        try:
+            with open(path, "w", encoding="utf-8", newline="") as f:
+                f.write(updated)
+            log("epic autologin: enabled IngameAuth in %s" % path)
+        except OSError as e:
+            log("epic autologin: could not update %s: %s" % (path, e))
+
+
+def _game_url_shim_dir():
+    """Create an xdg-open shim that suppresses Epic auth pages opened by the game."""
+    folder = os.path.join(DATA_DIR, "bin")
+    path = os.path.join(folder, "xdg-open")
+    real = shutil.which("xdg-open") or "/usr/bin/xdg-open"
+    try:
+        os.makedirs(folder, exist_ok=True)
+        if not os.path.exists(path):
+            with open(path, "w") as f:
+                f.write("#!/bin/sh\n"
+                        "case \"$1\" in\n"
+                        "  *epicgames.com*) exit 0 ;;\n"
+                        "esac\n"
+                        "exec %s \"$@\"\n" % real)
+            os.chmod(path, 0o755)
+    except Exception as e:
+        log("game shim: could not create xdg-open shim: %s" % e)
+        return ""
+    return folder
 
 
 def _launch_worker(launch_id, game_dir, exe_path):
@@ -981,17 +1507,21 @@ def _launch_worker(launch_id, game_dir, exe_path):
         lf = open(log_path, "wb")
         wine_bin = settings.get("wine_binary", "") or "wine"
         wine_prefix = settings.get("wine_prefix", "") or os.path.join(HOME, ".wine-au")
+        _ensure_epic_autologin(game_dir)
         if sys.platform == "win32":
             log("launch %s: starting %s" % (launch_id, exe_path))
             proc = subprocess.Popen([exe_path], cwd=game_dir, stdin=subprocess.DEVNULL,
                                     stdout=lf, stderr=subprocess.STDOUT)
         else:
+            # Block Epic auth pages only when the saved token can log the game in;
+            # with no usable token the browser must open so the player can sign in.
+            shim = _game_url_shim_dir() if _saved_epic_token_valid(game_dir) else ""
             env = {"WINEPREFIX": wine_prefix, "HOME": HOME,
                    "USER": os.environ.get("USER", ""),
-                   "DISPLAY": os.environ.get("DISPLAY", ":0"),
+                   "DISPLAY": _usable_display(),
                    "XAUTHORITY": os.environ.get("XAUTHORITY", os.path.join(HOME, ".Xauthority")),
                    "WAYLAND_DISPLAY": os.environ.get("WAYLAND_DISPLAY", ""),
-                   "PATH": "/usr/local/bin:/usr/bin:/bin",
+                   "PATH": (shim + ":" if shim else "") + "/usr/local/bin:/usr/bin:/bin",
                    "DXVK_ASYNC": "1"}
             log("launch %s: wine=%s prefix=%s exe=%s" % (launch_id, wine_bin, wine_prefix, exe_path))
             proc = subprocess.Popen([wine_bin, exe_path], cwd=game_dir, env=env,
@@ -1012,7 +1542,7 @@ def _launch_worker(launch_id, game_dir, exe_path):
                 return
             if proc.poll() is not None:
                 break
-            time.sleep(0.5)
+            time.sleep(0.25)
 
         rc = proc.poll()
         output = _read_log_tail(log_path)
@@ -1043,29 +1573,86 @@ def _launch_worker(launch_id, game_dir, exe_path):
 
 
 _beta_mon_started = False
+_beta_wake = threading.Event()
+_BETA_STATE_LOCK = threading.Lock()
+_BETA_NICE_ORIG = None
+
+
+def _notify_beta_watchdog():
+    _beta_wake.set()
+
+
+def _self_cpu_percent():
+    info = _read_proc_stat(os.getpid())
+    if not info:
+        return 0.0
+    _comm, ticks, _rss, start_ticks = info
+    return _proc_cpu_percent(os.getpid(), ticks, start_ticks)
+
+
+def _lower_launcher_priority():
+    global _BETA_NICE_ORIG
+    if not hasattr(os, "getpriority") or not hasattr(os, "setpriority"):
+        return
+    with _BETA_STATE_LOCK:
+        try:
+            if _BETA_NICE_ORIG is None:
+                _BETA_NICE_ORIG = os.getpriority(os.PRIO_PROCESS, 0)
+            target = min(19, _BETA_NICE_ORIG + 10)
+            if os.getpriority(os.PRIO_PROCESS, 0) != target:
+                os.setpriority(os.PRIO_PROCESS, 0, target)
+                print("[beta-watchdog] lowered launcher priority (nice %d)" % target, flush=True)
+        except Exception:
+            pass
+
+
+def _restore_launcher_priority():
+    global _BETA_NICE_ORIG
+    if not hasattr(os, "setpriority"):
+        _BETA_NICE_ORIG = None
+        return
+    with _BETA_STATE_LOCK:
+        if _BETA_NICE_ORIG is None:
+            return
+        try:
+            os.setpriority(os.PRIO_PROCESS, 0, _BETA_NICE_ORIG)
+            print("[beta-watchdog] restored launcher priority (nice %d)" % _BETA_NICE_ORIG, flush=True)
+        except Exception:
+            pass
+        _BETA_NICE_ORIG = None
+
+
 def start_beta_monitor():
     global _beta_mon_started
     if _beta_mon_started:
         return
     _beta_mon_started = True
     self_pid = os.getpid()
+
     def loop():
         high_streak = 0
+        launcher_streak = 0
         while True:
-            time.sleep(5)
+            enabled = bool(settings.get("beta_watchdog"))
+            _beta_wake.wait(1.0 if enabled else 5.0)
+            _beta_wake.clear()
             try:
                 if not settings.get("beta_watchdog"):
                     high_streak = 0
+                    launcher_streak = 0
+                    _restore_launcher_priority()
                     continue
                 procs = _au_game_procs()
-                if not procs:
-                    high_streak = 0
-                    continue
-                cpu = max(p[1] for p in procs)
-                if cpu > 90.0:
+                game_cpu = max((p[1] for p in procs), default=0.0)
+                launcher_cpu = _self_cpu_percent()
+                if procs and game_cpu > 90.0:
                     high_streak = min(high_streak + 1, 99)
                 elif high_streak > 0:
                     high_streak -= 1
+                if launcher_cpu > 90.0:
+                    launcher_streak = min(launcher_streak + 1, 99)
+                elif launcher_streak > 0:
+                    launcher_streak -= 1
                 if high_streak >= 3 and settings.get("beta_terminate"):
                     killed = 0
                     for pid, _, _, _ in procs:
@@ -1076,17 +1663,19 @@ def start_beta_monitor():
                             killed += 1
                         except Exception:
                             pass
-                    print("[beta-watchdog] terminated Among Us (cpu %.0f%%, sustained %ds)"
-                          % (cpu, high_streak * 5), flush=True)
+                    if killed:
+                        print("[beta-watchdog] terminated Among Us (cpu %.0f%%, sustained %ds)"
+                              % (game_cpu, high_streak), flush=True)
                     high_streak = 0
-                elif high_streak >= 2 and settings.get("beta_limit_launcher"):
-                    try:
-                        os.nice(10)
-                    except Exception:
-                        pass
+                    launcher_streak = 0
+                elif settings.get("beta_limit_launcher") and (high_streak >= 2 or launcher_streak >= 2):
+                    _lower_launcher_priority()
+                elif high_streak == 0 and launcher_streak == 0:
+                    _restore_launcher_priority()
             except Exception:
                 pass
-    threading.Thread(target=loop, daemon=True).start()
+
+    threading.Thread(target=loop, name="rigby-watchdog", daemon=True).start()
 
 start_beta_monitor()
 
@@ -1201,6 +1790,8 @@ class APIHandler(BaseHTTPRequestHandler):
             with open(path, "rb") as f:
                 self.send_response(200)
                 self.send_header("Content-Type", ct)
+                self.send_header("Cache-Control", "no-store, no-cache, must-revalidate")
+                self.send_header("Pragma", "no-cache")
                 self.end_headers()
                 self.wfile.write(f.read())
         except FileNotFoundError:
@@ -1218,6 +1809,7 @@ class APIHandler(BaseHTTPRequestHandler):
             game_installed = bool(game_dir and os.path.exists(os.path.join(game_dir, "Among Us.exe")))
             wine_ok = sys.platform == "win32" or bool(shutil.which("wine"))
             self._check_existing_fixer_token()
+            _trigger_epic_avatar_refresh()
             if latest_release_tag is None:
                 threading.Thread(target=self._check_latest_release, daemon=True).start()
             self._send_json({
@@ -1230,8 +1822,12 @@ class APIHandler(BaseHTTPRequestHandler):
                 "fixer": secure.public_fixer(self.__class__.fixer_status),
                 "fixer_busy": self.__class__.fixer_busy,
                 "fixer_account_busy": self.__class__.fixer_account_busy,
+                "epic_logged_in": bool((settings.get("epic") or {}).get("token")),
+                "epic_name": (settings.get("epic") or {}).get("name", ""),
+                "epic_avatar_url": _proxy_image((settings.get("epic") or {}).get("avatar_url", "")),
                 "settings": secure.public_settings(settings),
                 "selected_version": selected_version,
+                "selected_is_epic_build": selected_version == SUPPORTED_GAME_VERSION,
                 "installed_version": (selected_version if _is_version_installed(selected_version) else settings.get("installed_version", "")),
                 "installed_versions": [v for v in RELEASES if _is_version_installed(v)],
                 "latest_release": latest_release_tag,
@@ -1242,7 +1838,8 @@ class APIHandler(BaseHTTPRequestHandler):
             })
 
         elif path == "/api/versions":
-            self._send_json({"versions": list(RELEASES.keys()), "selected": selected_version})
+            self._send_json({"versions": list(RELEASES.keys()), "selected": selected_version,
+                             "supported": SUPPORTED_GAME_VERSION})
 
         elif path == "/api/changelog":
             self._send_json({"entries": CHANGELOG, "source": catalog_status().get("source", "builtin")})
@@ -1259,9 +1856,13 @@ class APIHandler(BaseHTTPRequestHandler):
         elif path == "/api/fixer/status":
             if "light=1" not in parsed.query:
                 self._check_existing_fixer_token()
+            epic = settings.get("epic") or {}
             self._send_json({**secure.public_fixer(self.__class__.fixer_status),
                              "busy": self.__class__.fixer_busy,
-                             "account_busy": self.__class__.fixer_account_busy})
+                             "account_busy": self.__class__.fixer_account_busy,
+                             "epic_logged_in": bool(epic.get("token")),
+                             "epic_name": epic.get("name", ""),
+                             "epic_account_id": epic.get("account_id", "")})
 
         elif path == "/api/accounts":
             accounts = settings.get("accounts", [])
@@ -1286,7 +1887,23 @@ class APIHandler(BaseHTTPRequestHandler):
                 row["active"] = acc.get("token", "") == active_token
                 row["avatar_url"] = _proxy_image(acc.get("avatar_url", ""))
                 out.append(row)
-            self._send_json({"accounts": out, "max": 5})
+            epic = settings.get("epic") or {}
+            if epic.get("account_id"):
+                if not epic.get("avatar_url"):
+                    _trigger_epic_avatar_refresh(block=True)
+                    for _ in range(30):
+                        epic = settings.get("epic") or {}
+                        if epic.get("avatar_url") or not _EPIC_AVATAR_STATE["busy"]:
+                            break
+                        time.sleep(0.1)
+                    epic = settings.get("epic") or {}
+                else:
+                    _trigger_epic_avatar_refresh()
+            self._send_json({"accounts": out, "max": 5, "epic": {
+                "logged_in": bool(epic.get("token")),
+                "name": epic.get("name", ""),
+                "avatar_url": _proxy_image(epic.get("avatar_url", "")),
+            }})
 
         elif path == "/api/browse/status":
             self._send_json(dict(BROWSE_STATE))
@@ -1336,6 +1953,10 @@ class APIHandler(BaseHTTPRequestHandler):
                 except Exception:
                     self._send_json({"error": "icon error"}, 500)
 
+        elif path.startswith("/static/"):
+            name = os.path.basename(path)
+            self._send_file(os.path.join(os.path.dirname(__file__), "static", name))
+
         elif path.startswith("/api/"):
             self._send_json({"error": "unknown endpoint"}, 404)
 
@@ -1365,6 +1986,7 @@ class APIHandler(BaseHTTPRequestHandler):
                 if k in SETTINGS_DEFAULTS:
                     settings[k] = v
             save_settings(settings)
+            _notify_beta_watchdog()
             self._send_json({"ok": True, "settings": secure.public_settings(settings)})
 
         elif parsed.path == "/api/telemetry":
@@ -1442,6 +2064,52 @@ class APIHandler(BaseHTTPRequestHandler):
                 self.__class__.fixer_account_busy = True
                 threading.Thread(target=self._refresh_fixer_account_worker, daemon=True).start()
                 self._send_json({"ok": True, "busy": True})
+
+        elif parsed.path == "/api/epic/login/start":
+            if not self._local_action_allowed():
+                self._send_json({"ok": False, "message": "Request blocked."}, 403)
+            else:
+                self._send_json(_epic_login_start())
+
+        elif parsed.path == "/api/epic/login/open":
+            if not self._local_action_allowed():
+                self._send_json({"ok": False, "message": "Request blocked."}, 403)
+            else:
+                opened = _epic_open_browser()
+                self._send_json({"ok": opened,
+                                 "verification_uri": EPIC_LOGIN.get("verification_uri", ""),
+                                 "message": "" if opened else "Could not open a browser. Open the URL shown in the dialog and enter the code."})
+
+        elif parsed.path == "/api/epic/login/poll":
+            if not self._local_action_allowed():
+                self._send_json({"ok": False, "message": "Request blocked."}, 403)
+            else:
+                self._send_json(_epic_login_poll())
+
+        elif parsed.path == "/api/epic/logout":
+            if not self._local_action_allowed():
+                self._send_json({"ok": False, "message": "Request blocked."}, 403)
+            else:
+                settings["epic"] = {}
+                _EPIC_AVATAR_STATE["checked"] = 0.0
+                save_settings(settings)
+                self._send_json({"ok": True, "message": "Epic Games signed out."})
+
+        elif parsed.path == "/api/fixer/epic/merge":
+            if not self._local_action_allowed():
+                self._send_json({"ok": False, "message": "Request blocked."}, 403)
+            elif data.get("confirm") is not True:
+                self._send_json({"ok": False, "message": "Confirmation required."}, 400)
+            else:
+                self._send_json(self._fixer_epic_merge())
+
+        elif parsed.path == "/api/fixer/epic/unlink":
+            if not self._local_action_allowed():
+                self._send_json({"ok": False, "message": "Request blocked."}, 403)
+            elif data.get("confirm") is not True:
+                self._send_json({"ok": False, "message": "Confirmation required."}, 400)
+            else:
+                self._send_json(self._fixer_epic_unlink())
 
         elif parsed.path == "/api/fixer/link-primary":
             if not self._local_action_allowed():
@@ -1551,7 +2219,10 @@ class APIHandler(BaseHTTPRequestHandler):
             self._send_json({"ok": True, "accounts": secure.public_accounts(settings["accounts"])})
 
         elif parsed.path == "/api/launcher/update":
-            self._send_json(self._launcher_install())
+            result = self._launcher_install()
+            if result.get("ok"):
+                _clear_launcher_cache()
+            self._send_json(result)
 
         elif parsed.path.startswith("/api/mods/install"):
             mod_id = parsed.path.rsplit("/", 1)[-1]
@@ -1565,11 +2236,17 @@ class APIHandler(BaseHTTPRequestHandler):
             self._send_json({"error": "unknown endpoint"}, 404)
 
     def _get_wine_version(self):
+        wine_bin = settings.get("wine_binary", "") or "wine"
+        cached = _WINE_VERSION_CACHE.get(wine_bin)
+        if cached is not None:
+            return cached
         try:
-            result = subprocess.run(["wine", "--version"], capture_output=True, text=True, timeout=5)
-            return result.stdout.strip() or "wine"
-        except:
+            result = subprocess.run([wine_bin, "--version"], capture_output=True, text=True, timeout=5)
+            version = result.stdout.strip() or "wine"
+        except Exception:
             return ""
+        _WINE_VERSION_CACHE[wine_bin] = version
+        return version
 
     def _local_action_allowed(self):
         if self.headers.get("X-Rigby-Request") != "1":
@@ -1699,6 +2376,68 @@ class APIHandler(BaseHTTPRequestHandler):
                 self.__class__.fixer_merge = {}
         return {"ok": True}
 
+    def _epic_session(self):
+        epic = settings.get("epic") or {}
+        token = epic.get("token", "")
+        if not token:
+            return None, {"ok": False, "message": "Sign in with Epic Games first (Add Epic Games in the account menu)."}
+        try:
+            return _eos_auth("epic", token), None
+        except Exception as exc:
+            return None, {"ok": False, "message": _eos_error_message(exc)}
+
+    def _fixer_epic_merge(self):
+        """Link the signed-in Epic account to the itch.io account, keeping itch.io progress."""
+        if self.__class__.fixer_busy:
+            return {"ok": False, "message": "Another fixer action is already running."}
+        itch_token = self.__class__.fixer_status.get("token", "")
+        if not self.__class__.fixer_status.get("logged_in") or not itch_token:
+            return {"ok": False, "message": "Sign in with itch.io first (Run Fixer in Settings)."}
+        epic_eos, err = self._epic_session()
+        if err:
+            return err
+        self.__class__.fixer_busy = True
+        with self.__class__.fixer_merge_lock:
+            self.__class__.fixer_merge = {}
+        try:
+            itch_eos = _eos_auth("itchio", itch_token)
+            primary = _eos_query_primary(itch_eos)
+            linked = [str(p).lower() for p in (primary.get("platforms") or [])]
+            if "epic" in linked or "epic games" in linked:
+                return {"ok": False, "message": "Epic Games is already linked to this itch.io account."}
+            try:
+                _eos_query_secondary(epic_eos, primary.get("puid"))
+            except Exception as exc:
+                if "(404)" not in str(exc):
+                    raise
+            epic_token = (settings.get("epic") or {}).get("token", "")
+            result = _eos_merge(itch_eos, epic_eos, "epic", epic_token)
+            if "Success" not in str(result):
+                return {"ok": False, "message": "Unexpected response: " + str(result)[:160]}
+            return {"ok": True, "message": "Done! Your itch.io progress, stars and cosmetics are now on "
+                                           "the Epic Games account. Restart Among Us on the Epic build to see them."}
+        except Exception as exc:
+            return {"ok": False, "message": _eos_error_message(exc)}
+        finally:
+            self.__class__.fixer_busy = False
+            with self.__class__.fixer_merge_lock:
+                self.__class__.fixer_merge = {}
+
+    def _fixer_epic_unlink(self):
+        if self.__class__.fixer_busy:
+            return {"ok": False, "message": "Another fixer action is already running."}
+        epic_eos, err = self._epic_session()
+        if err:
+            return err
+        self.__class__.fixer_busy = True
+        try:
+            _eos_unlink(epic_eos)
+            return {"ok": True, "message": "Epic Games unlinked. The itch.io account was not touched."}
+        except Exception as exc:
+            return {"ok": False, "message": _eos_error_message(exc)}
+        finally:
+            self.__class__.fixer_busy = False
+
     def _fixer_unlink(self):
         if self.__class__.fixer_busy:
             return {"ok": False, "message": "Another fixer action is already running."}
@@ -1757,7 +2496,14 @@ class APIHandler(BaseHTTPRequestHandler):
                                 self.__class__.fixer_merge = {}
                         self.__class__.fixer_status["logged_in"] = True
                         self.__class__.fixer_status["token"] = token
-                        user = _itch_profile(token)
+                        user = None
+                        now = time.time()
+                        if _ITCH_PROFILE_CACHE["token"] == token and now - _ITCH_PROFILE_CACHE["at"] < 60:
+                            user = _ITCH_PROFILE_CACHE["user"]
+                        else:
+                            user = _itch_profile(token)
+                            if user:
+                                _ITCH_PROFILE_CACHE.update(token=token, user=user, at=now)
                         if user:
                             username = user.get("username") or user.get("display_name") or "User"
                             avatar = user.get("cover_url") or user.get("avatar_url") or ""
@@ -1858,7 +2604,7 @@ class APIHandler(BaseHTTPRequestHandler):
             return
         try:
             import requests
-            r = requests.get("https://api.github.com/repos/jogamerforgames2021/AmongUsLauncherNew/releases/latest",
+            r = requests.get("https://api.github.com/repos/RBLXShadowScripts/AULStorageUnit/releases/latest",
                              timeout=10, headers={"User-Agent": USER_AGENT})
             if r.status_code == 200:
                 latest_release_tag = r.json().get("tag_name", "")
@@ -1920,30 +2666,50 @@ class APIHandler(BaseHTTPRequestHandler):
             except Exception:
                 pass
         pkg = self._pkg_type()
+        now = time.time()
+        with _LAUNCHER_CACHE_LOCK:
+            cached = dict(_LAUNCHER_INSTALLED_CACHE)
+        if cached["version"] and cached["pkg"] == pkg and now - cached["at"] < LAUNCHER_CACHE_TTL:
+            return cached["version"]
+        version = LAUNCHER_VERSION
         try:
             if pkg == "arch" and shutil.which("pacman"):
                 out = subprocess.run(["pacman", "-Q", "rigby-launcher"], capture_output=True, text=True, timeout=5)
                 if out.returncode == 0:
-                    return out.stdout.split()[-1]
+                    version = out.stdout.split()[-1]
             elif pkg == "deb" and shutil.which("dpkg-query"):
                 out = subprocess.run(["dpkg-query", "-W", "-f=${Version}", "rigby-launcher"], capture_output=True, text=True, timeout=5)
                 if out.returncode == 0 and out.stdout.strip():
-                    return out.stdout.strip()
+                    version = out.stdout.strip()
         except Exception:
             pass
-        return LAUNCHER_VERSION
+        with _LAUNCHER_CACHE_LOCK:
+            _LAUNCHER_INSTALLED_CACHE.update(pkg=pkg, at=now, version=version)
+        return version
 
     def _launcher_latest(self):
         pkg = self._pkg_type()
         current = self._installed_launcher_version()
         result = {"available": False, "pkg_type": pkg, "current_version": current,
                   "latest_version": None, "asset_name": None, "download_url": None}
+        now = time.time()
+        with _LAUNCHER_CACHE_LOCK:
+            rel = _LAUNCHER_RELEASE_CACHE["release"]
+            cached_at = _LAUNCHER_RELEASE_CACHE["at"]
+        if rel is None or now - cached_at >= LAUNCHER_CACHE_TTL:
+            rel = None
+            try:
+                import requests
+                r = requests.get(f"https://api.github.com/repos/{LAUNCHER_REPO}/releases/latest", timeout=10, headers={"User-Agent": USER_AGENT})
+                if r.status_code == 200:
+                    rel = r.json()
+                    with _LAUNCHER_CACHE_LOCK:
+                        _LAUNCHER_RELEASE_CACHE.update(at=now, release=rel)
+            except Exception:
+                rel = None
+        if not rel:
+            return result
         try:
-            import requests
-            r = requests.get(f"https://api.github.com/repos/{LAUNCHER_REPO}/releases/latest", timeout=10, headers={"User-Agent": USER_AGENT})
-            if r.status_code != 200:
-                return result
-            rel = r.json()
             tag = rel.get("tag_name", "")
             tag_version = tag.split("_", 1)[-1] if "_" in tag else tag
             suffix_map = {"deb": ".deb", "arch": ".pkg.tar.zst", "exe": ".exe", "appimage": ".AppImage"}
@@ -2085,7 +2851,7 @@ class APIHandler(BaseHTTPRequestHandler):
             self.__class__.game_download_progress["bytes"] = 0
             self.__class__.game_download_progress["speed"] = 0
             with open(zip_path, "wb") as f:
-                for chunk in response.iter_content(chunk_size=8192):
+                for chunk in response.iter_content(chunk_size=65536):
                     f.write(chunk)
                     downloaded += len(chunk)
                     now = time.time()

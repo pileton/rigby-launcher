@@ -1,0 +1,24 @@
+{
+  "name": "glass-test",
+  "module": "index.ts",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "typecheck": "bun check"
+  },
+  "devDependencies": {
+    "@types/bun": "latest"
+  },
+  "peerDependencies": {
+    "typescript": "^7"
+  },
+  "dependencies": {
+    "@tailwindcss/cli": "^4.3.5",
+    "@ui-sdk/core": "^0.1.0-beta.24",
+    "@ui-sdk/react": "^0.1.0-beta.24",
+    "react": "19",
+    "react-dom": "19",
+    "tailwindcss": "^4.3.5",
+    "three": "^0.187.0"
+  }
+}

@@ -3,11 +3,10 @@ import os
 HOME = os.path.expanduser("~")
 
 HTML_INDEX = """<!DOCTYPE html>
-<html>
+<html class="dark">
 <head>
 <meta charset="utf-8">
 <style>
-@import url('https://fonts.cdnfonts.com/css/sf-pro-display');
 *{margin:0;padding:0;box-sizing:border-box}
 
 :root {
@@ -187,8 +186,36 @@ html, body {
       .icon-btn.open svg { transform: rotate(90deg); }
 .icon-btn:disabled { opacity: 0.3; cursor: default; transform: none; }
 .icon-btn:disabled:hover { background: transparent; color: var(--icon); }
+.icon-btn-sm, .mods-close, .merge-close, #cl-close {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 34px; height: 34px; padding: 0; border: none; border-radius: 11px;
+  background: transparent; color: var(--icon); cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease, transform 0.15s ease;
+}
+.icon-btn-sm:hover, .mods-close:hover, .merge-close:hover, #cl-close:hover { background: var(--hover); color: var(--text); }
+.icon-btn-sm:active, .mods-close:active, .merge-close:active, #cl-close:active { transform: scale(0.92); }
+.icon-btn-sm svg, .mods-close svg, .merge-close svg, #cl-close svg { width: 18px; height: 18px; }
 
 .lucide { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.icon-mask {
+  display: inline-block; width: 16px; height: 16px; flex: 0 0 16px;
+  background-color: currentColor;
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+  -webkit-mask-position: center; mask-position: center;
+  -webkit-mask-size: contain; mask-size: contain;
+}
+.icon-cloud-sync {
+  -webkit-mask-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9ImN1cnJlbnRDb2xvciIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGNsYXNzPSJsdWNpZGUgbHVjaWRlLWNsb3VkLXN5bmMgcHJldmlldy1pY29uIj48cGF0aCBkPSJtMTcgMTgtMS41MzUgMS42MDVhNSA1IDAgMCAxLTgtMS41Ii8+PHBhdGggZD0iTTE3IDIydi00aC00Ii8+PHBhdGggZD0iTTIwLjk5NiAxNS4yNTFBNC41IDQuNSAwIDAgMCAxNy40OTUgOGgtMS43OWE3IDcgMCAxIDAtMTIuNzA5IDUuNjA3Ii8+PHBhdGggZD0iTTcgMTB2NGg0Ii8+PHBhdGggZD0ibTcgMTQgMS41MzUtMS42MDVhNSA1IDAgMCAxIDggMS41Ii8+PC9zdmc+");
+  mask-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9ImN1cnJlbnRDb2xvciIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGNsYXNzPSJsdWNpZGUgbHVjaWRlLWNsb3VkLXN5bmMgcHJldmlldy1pY29uIj48cGF0aCBkPSJtMTcgMTgtMS41MzUgMS42MDVhNSA1IDAgMCAxLTgtMS41Ii8+PHBhdGggZD0iTTE3IDIydi00aC00Ii8+PHBhdGggZD0iTTIwLjk5NiAxNS4yNTFBNC41IDQuNSAwIDAgMCAxNy40OTUgOGgtMS43OWE3IDcgMCAxIDAtMTIuNzA5IDUuNjA3Ii8+PHBhdGggZD0iTTcgMTB2NGg0Ii8+PHBhdGggZD0ibTcgMTQgMS41MzUtMS42MDVhNSA1IDAgMCAxIDggMS41Ii8+PC9zdmc+");
+}
+.icon-triangle-alert {
+  -webkit-mask-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9ImN1cnJlbnRDb2xvciIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGNsYXNzPSJsdWNpZGUgbHVjaWRlLXRyaWFuZ2xlLWV4Y2xhbWF0aW9uLXBvaW50IHByZXZpZXctaWNvbiI+PHBhdGggZD0ibTIxLjczIDE4LTgtMTRhMiAyIDAgMCAwLTMuNDggMGwtOCAxNEEyIDIgMCAwIDAgNCAyMWgxNmEyIDIgMCAwIDAgMS43My0zIi8+PHBhdGggZD0iTTEyIDl2NCIvPjxwYXRoIGQ9Ik0xMiAxN2guMDEiLz48L3N2Zz4=");
+  mask-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9ImN1cnJlbnRDb2xvciIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGNsYXNzPSJsdWNpZGUgbHVjaWRlLXRyaWFuZ2xlLWV4Y2xhbWF0aW9uLXBvaW50IHByZXZpZXctaWNvbiI+PHBhdGggZD0ibTIxLjczIDE4LTgtMTRhMiAyIDAgMCAwLTMuNDggMGwtOCAxNEEyIDIgMCAwIDAgNCAyMWgxNmEyIDIgMCAwIDAgMS43My0zIi8+PHBhdGggZD0iTTEyIDl2NCIvPjxwYXRoIGQ9Ik0xMiAxN2guMDEiLz48L3N2Zz4=");
+}
+.icon-log-in {
+  -webkit-mask-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9ImN1cnJlbnRDb2xvciIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGNsYXNzPSJsdWNpZGUgbHVjaWRlLWxvZy1pbiBwcmV2aWV3LWljb24iPjxwYXRoIGQ9Im0xMCAxNyA1LTUtNS01Ii8+PHBhdGggZD0iTTE1IDEySDMiLz48cGF0aCBkPSJNMTUgM2g0YTIgMiAwIDAgMSAyIDJ2MTRhMiAyIDAgMCAxLTIgMmgtNCIvPjwvc3ZnPg==");
+  mask-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9ImN1cnJlbnRDb2xvciIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGNsYXNzPSJsdWNpZGUgbHVjaWRlLWxvZy1pbiBwcmV2aWV3LWljb24iPjxwYXRoIGQ9Im0xMCAxNyA1LTUtNS01Ii8+PHBhdGggZD0iTTE1IDEySDMiLz48cGF0aCBkPSJNMTUgM2g0YTIgMiAwIDAgMSAyIDJ2MTRhMiAyIDAgMCAxLTIgMmgtNCIvPjwvc3ZnPg==");
+}
 
 #dl-progress { display: none; width: 100%; margin: 16px 0 0; }
 #dl-progress.show { display: flex; }
@@ -284,7 +311,7 @@ html, body {
 }
 .dropdown-item:hover { background: var(--dropdown-hover); color: var(--text); }
 .dropdown-item.selected { color: var(--slider); background: rgba(0,145,255,0.1); }
-.dropdown-item.ver-old { color: #e6b800; }
+.dropdown-item.ver-old { color: #ff383d; }
 .dropdown-item.ver-old::after { content: ' ⚠'; font-size: 11px; opacity: 0.85; }
 
 .progress-bar { width: 100%; height: 4px; background: var(--card); border-radius: 3px; overflow: hidden; }
@@ -321,7 +348,8 @@ html, body {
   display: none; align-items: center; justify-content: center;
 }
 #fixer-overlay.open { display: flex; }
-.beta-warn { color: #fbbf24; font-size: 12px; margin-left: 4px; opacity: 0.95; }
+.beta-tag { display: inline-flex; align-items: center; gap: 4px; color: #ef4444; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; margin-right: 6px; vertical-align: 1px; white-space: nowrap; }
+.beta-tag .icon-mask { width: 12px; height: 12px; flex-basis: 12px; }
 .beta-toggles {
   border-top: 1px solid var(--element-border);
   padding: 10px 0 0 10px;
@@ -474,7 +502,7 @@ html { scrollbar-width: none; }
   font-size: 13px;
 }
 .acct-item:hover { background: var(--hover); }
-.acct-item.active { color: var(--slider); font-weight: 600; }
+.acct-item.active { font-weight: 600; }
 .acct-item img { border-radius: 50%; object-fit: cover; width: 28px; height: 28px; background: var(--thumb); flex-shrink: 0; }
 .acct-item .acct-actions {
   margin-left: auto; display: flex; align-items: center; gap: 2px;
@@ -487,7 +515,12 @@ html { scrollbar-width: none; }
 .acct-item .acct-settings { color: var(--icon); opacity: 0.65; transition: opacity 0.15s; }
 .acct-item:hover .acct-settings { opacity: 1; }
 .acct-item .acct-settings:hover { color: var(--text); }
-.acct-item .acct-remove { color: #ef4444; opacity: 0; transition: opacity 0.15s; }
+.acct-item .acct-remove {
+  display: inline-flex; align-items: center; justify-content: center;
+  background: none; border: none; cursor: pointer; padding: 4px;
+  margin-left: auto; color: #ef4444; opacity: 0; transition: opacity 0.15s;
+}
+.acct-item .acct-actions .acct-remove { margin-left: 0; }
 .acct-item:hover .acct-remove { opacity: 1; }
 .acct-item .acct-remove:hover { color: #fca5a5; }
 .acct-add-btn {
@@ -576,7 +609,7 @@ html { scrollbar-width: none; }
 .mods-card { opacity: 0; transform: translateY(8px); transition: opacity 0.18s ease, transform 0.18s ease; }
 #mods-overlay.open .mods-card { opacity: 1; transform: translateY(0); }
 #waves {
-  position: fixed; inset: 0; z-index: 0;
+  position: absolute; inset: 0; z-index: 0;
   overflow: hidden; pointer-events: none !important;
 }
 #waves canvas {
@@ -594,7 +627,7 @@ html { scrollbar-width: none; }
 #dlg-overlay.open { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity 0.2s ease, visibility 0s; }
 .dlg {
   position: relative; container-type: inline-size;
-  width: min(400px, calc(100vw - 32px)); aspect-ratio: 1060 / 520;
+  width: min(340px, calc(100vw - 32px)); aspect-ratio: 1060 / 520;
   overflow: hidden; border-radius: 14.4% / 29.2%;
   background: linear-gradient(var(--card), var(--card)), var(--bg);
   box-shadow: 0 18px 46px rgba(0, 0, 0, 0.46); border: 1px solid var(--card-border);
@@ -603,7 +636,7 @@ html { scrollbar-width: none; }
   position: absolute; top: 15.2%; left: 7.1%;
   display: flex; align-items: center; gap: 3.8cqw; white-space: nowrap;
 }
-.dlg-icon { display: block; flex: 0 0 6.52cqw; width: 6.52cqw; height: auto; overflow: visible; transform: translateY(-3px); }
+.dlg-icon { display: block; flex: 0 0 6.52cqw; width: 6.52cqw; height: auto; overflow: visible; }
 .dlg-shape { fill: #ff383d; stroke: none; }
 .dlg-mark { fill: none; stroke: #101010; stroke-width: 4.1; stroke-linecap: round; }
 .dlg-mark-dot { fill: #101010; }
@@ -621,6 +654,7 @@ html { scrollbar-width: none; }
   display: grid; grid-template-columns: 1fr 1fr; gap: 2.9%; height: 27%;
 }
 .dlg-actions.single { grid-template-columns: 1fr; }
+.dlg-actions.triple { grid-template-columns: 1fr 1fr 1fr; }
 .dlg-btn {
   min-width: 0; padding: 0; position: relative; isolation: isolate;
   overflow: hidden; border-radius: 999px; font: inherit; font-size: 5.5cqw;
@@ -629,16 +663,18 @@ html { scrollbar-width: none; }
   transition: background-color 0.18s ease, border-color 0.18s ease;
 }
 .dlg-btn-yes { border: 1px solid #ff383d; background: #ff383d; box-shadow: none; }
+.dlg-btn-alt { border: 1px solid #292929; background: #202020; box-shadow: none; }
 .dlg-btn-no { border: 1px solid #292929; background: #202020; box-shadow: none; }
 .dlg-btn span { position: relative; z-index: 1; }
 .dlg-btn:focus-visible { outline: 3px solid rgba(255, 255, 255, 0.85); outline-offset: 4px; }
 .dlg-btn-yes:hover { background: #ff5257; border-color: #ff5257; }
+.dlg-btn-alt:hover { background: #2b2b2b; border-color: #333333; }
 .dlg-btn-no:hover { background: #2b2b2b; border-color: #333333; }
 .dlg.info .dlg-shape { fill: #0091FF; }
 .dlg.info .dlg-btn-yes { border-color: #0091FF; background: #0091FF; }
 .dlg.info .dlg-btn-yes:hover { background: #2ba0ff; border-color: #2ba0ff; }
 @media (max-width: 700px) {
-  .dlg { width: min(400px, calc(100vw - 24px)); min-width: 0; border-radius: 10.8% / 18.5%; }
+  .dlg { width: min(340px, calc(100vw - 24px)); min-width: 0; border-radius: 10.8% / 18.5%; }
   .dlg-heading { top: 14%; left: 6.5%; gap: 2.8%; }
   .dlg-title { font-size: 5.2cqw; }
   .dlg-desc { top: 38%; left: 6.5%; right: 6.5%; font-size: 4.35cqw; letter-spacing: -0.025em; }
@@ -646,6 +682,8 @@ html { scrollbar-width: none; }
   .dlg-btn { font-size: 5cqw; }
 }
 </style>
+<link rel="stylesheet" href="/static/glass.css">
+<script defer src="/static/glass.js"></script>
 </head>
 <body>
 <div id="waves"></div>
@@ -658,11 +696,12 @@ html { scrollbar-width: none; }
   </div>
   <div id="acct-drop" class="acct-drop">
     <div id="acct-list"></div>
-    <button id="acct-add-btn" class="acct-add-btn" onclick="addAccount()">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+    <button id="epic-add-btn" class="acct-add-btn" onclick="startEpicLogin()">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z"/><path d="M8 14c1-2 3-3 4-3s3 1 4 3"/></svg>
       Add Account
     </button>
   </div>
+  <div id="lg-acct"></div>
     <div id="spacer"></div>
     <div class="update-badge" id="update-badge" onclick="updateToLatest()">
       <svg class="lucide" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
@@ -682,12 +721,14 @@ html { scrollbar-width: none; }
           </div>
           <div class="dropdown-menu" id="ver-menu"></div>
         </div>
+        <div id="lg-version"></div>
         </div>
         <div class="hero-center">
         <button class="dl-btn" id="dl-main" onclick="handleDownload()">
           <svg class="lucide" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
           Download
         </button>
+        <div id="lg-primary"></div>
         </div>
         <div class="hero-right">
 
@@ -703,9 +744,10 @@ html { scrollbar-width: none; }
 
       <div class="mods-cta">
         <button class="mods-btn" id="mods-btn" onclick="toggleMods()">
-          <svg class="lucide" viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="2"/><path d="M8 6V4h8v4"/></svg>
+          <svg class="lucide" viewBox="0 0 24 24"><path d="M16 10a4 4 0 0 1-8 0"/><path d="M3.103 6.034h17.794"/><path d="M3.4 5.467a2 2 0 0 0-.4 1.2V20a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6.667a2 2 0 0 0-.4-1.2l-2-2.667A2 2 0 0 0 17 2H7a2 2 0 0 0-1.6.8z"/></svg>
           Mods
         </button>
+        <div id="lg-mods"></div>
       </div>
 
       <div class="element" id="dl-progress">
@@ -720,7 +762,6 @@ html { scrollbar-width: none; }
 
       <div id="settings-area">
         <div class="section">
-          <div class="section-label">Configuration</div>
           <div class="config-group" style="background:var(--element);border:1px solid var(--element-border);border-radius:14px;padding:16px">
 
             <div class="config-inline">
@@ -740,6 +781,7 @@ html { scrollbar-width: none; }
                   <div class="dropdown-item" data-val="blue" onclick="selectTheme('blue'); event.stopPropagation()">Blue</div>
                 </div>
               </div>
+              <div id="lg-theme"></div>
             </div>
 
             <div class="config-inline" style="border-top:1px solid var(--element-border);padding-top:12px">
@@ -748,6 +790,7 @@ html { scrollbar-width: none; }
                 <div style="font-size:12px;color:var(--placeholder);margin-top:2px">Automatically download new versions</div>
               </div>
               <label class="toggle"><input type="checkbox" id="set-auto-update" onchange="saveSettings()"><div class="toggle-track"></div></label>
+              <span class="lg-switch" data-glass-skip="" id="lg-switch-set-auto-update"></span>
             </div>
 
             <div class="config-inline" style="border-top:1px solid var(--element-border);padding-top:12px">
@@ -755,30 +798,49 @@ html { scrollbar-width: none; }
                 <div style="font-size:14px;font-weight:500">Auto-launch</div>
                 <div style="font-size:12px;color:var(--placeholder);margin-top:2px">Launch game after launcher opens</div>
               </div>
-              <label class="toggle"><input type="checkbox" id="set-auto-launch" onchange="saveSettings()"><div class="toggle-track"></div></label>
+              <label class="toggle"><input type="checkbox" id="set-auto-launch" onchange="saveSettings(); refreshLaunchDelay()"><div class="toggle-track"></div></label>
+              <span class="lg-switch" data-glass-skip="" id="lg-switch-set-auto-launch"></span>
+            </div>
+
+            <div class="element" id="launch-delay-row" style="border:none;border-radius: 4px ;padding:8px 0;background:transparent;margin-top:2px">
+              <div class="element-info">
+                <div class="element-desc" style="padding-left:6px">Launch delay (seconds)</div>
+              </div>
+              <div class="slider-wrap">
+                <div class="c-slider" id="csl-delay" data-value="5">
+                  <div class="c-slider-track"></div>
+                  <div class="c-slider-fill" style="width:16.6%"></div>
+                  <div class="c-slider-thumb" style="left:calc(16.6% - 18px)"></div>
+                </div>
+              </div>
+              <div id="lg-delay" class="lg-slider"></div>
+              <span class="slider-val" id="csl-delay-v" style="margin-left:-6px">5s</span>
             </div>
 
             <div class="config-inline" style="border-top:1px solid var(--element-border);padding-top:12px">
               <div>
-                <div style="font-size:14px;font-weight:500">⚠ BETA Resource watchdog</div>
-                <div style="font-size:12px;color:var(--placeholder);margin-top:2px">⚠ BETA: monitor game/launcher resources; may terminate the game or lower launcher priority on sustained high usage</div>
+                <div style="font-size:14px;font-weight:500"><span class="beta-tag"><span class="icon-mask icon-triangle-alert" aria-hidden="true"></span>BETA</span>Resource watchdog</div>
+                <div style="font-size:12px;color:var(--placeholder);margin-top:2px">Monitor game/launcher resources; may terminate the game or lower launcher priority on sustained high usage</div>
               </div>
               <label class="toggle"><input type="checkbox" id="set-beta-watchdog" onchange="toggleBetaWatchdog()"><div class="toggle-track"></div></label>
+              <span class="lg-switch" data-glass-skip="" id="lg-switch-set-beta-watchdog"></span>
             </div>
             <div class="beta-toggles collapsed" id="beta-toggles">
               <div class="config-inline" style="border-top:1px solid var(--element-border);padding-top:12px">
                 <div>
-                  <div style="font-size:14px;font-weight:500">Terminate game on high resources <strong style="color:#ef4444">⚠ BETA</strong></div>
-                  <div style="font-size:12px;color:var(--placeholder);margin-top:2px">⚠ BETA: end the Among Us process when usage stays high</div>
+                  <div style="font-size:14px;font-weight:500"><span class="beta-tag"><span class="icon-mask icon-triangle-alert" aria-hidden="true"></span>BETA</span>Terminate game on high resources</div>
+                  <div style="font-size:12px;color:var(--placeholder);margin-top:2px">End the Among Us process when usage stays high</div>
                 </div>
                 <label class="toggle"><input type="checkbox" id="set-beta-terminate" onchange="toggleBetaTerminate(this)"><div class="toggle-track"></div></label>
+                <span class="lg-switch" data-glass-skip="" id="lg-switch-set-beta-terminate"></span>
               </div>
               <div class="config-inline" style="border-top:1px solid var(--element-border);padding-top:12px">
                 <div>
-                  <div style="font-size:14px;font-weight:500">Limit/launcher on high resources <strong style="color:#ef4444">⚠ BETA</strong></div>
-                  <div style="font-size:12px;color:var(--placeholder);margin-top:2px">⚠ BETA: lower launcher priority when usage stays high</div>
+                  <div style="font-size:14px;font-weight:500"><span class="beta-tag"><span class="icon-mask icon-triangle-alert" aria-hidden="true"></span>BETA</span>Limit launcher on high resources</div>
+                  <div style="font-size:12px;color:var(--placeholder);margin-top:2px">Lower launcher priority when usage stays high</div>
                 </div>
                 <label class="toggle"><input type="checkbox" id="set-beta-limit" onchange="saveSettings()"><div class="toggle-track"></div></label>
+                <span class="lg-switch" data-glass-skip="" id="lg-switch-set-beta-limit"></span>
               </div>
             </div>
 
@@ -789,44 +851,30 @@ html { scrollbar-width: none; }
                 <div id="launcher-update-note" style="font-size:12px;color:var(--placeholder);margin-top:4px">Checking for updates…</div>
               </div>
               <button class="cfg-btn" onclick="launcherUpdate()">
-                <svg class="lucide" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" rx="2" ry="2"/><path d="M7 12h10"/><path d="M12 7v10"/></svg>
+                <span class="icon-mask icon-cloud-sync" aria-hidden="true"></span>
                 Update launcher
               </button>
             </div>
 
-            <div class="element" style="border:none;border-radius: 4px ;padding:8px 0;background:transparent;margin-top:2px">
-              <div class="element-info">
-                <div class="element-desc" style="padding-left:6px">Launch delay (seconds)</div>
-              </div>
-              <div class="slider-wrap">
-                <div class="c-slider" id="csl-delay" data-value="5">
-                  <div class="c-slider-track"></div>
-                  <div class="c-slider-fill" style="width:16.6%"></div>
-                  <div class="c-slider-thumb" style="left:calc(16.6% - 18px)"></div>
-                </div>
-                <span class="slider-val" id="csl-delay-v" style="margin-left:-6px">5s</span>
-              </div>
-            </div>
-
             <div class="config-inline" style="border-top:1px solid var(--element-border);padding-top:12px;align-items:flex-start">
               <div style="flex:1;min-width:0">
-                <div style="font-size:14px;font-weight:500">Itch Login Fixer</div>
-                <div style="font-size:12px;color:var(--placeholder);margin-top:2px">Authorize itch.io for game access</div>
+                <div style="font-size:14px;font-weight:500">Epic Games Fixer</div>
+                <div style="font-size:12px;color:var(--placeholder);margin-top:2px">Sign in with Epic Games</div>
               </div>
-              <button class="cfg-btn" onclick="runFixer()">
-                <svg class="lucide" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-                Run Fixer
+              <button class="cfg-btn" onclick="startEpicLogin()">
+                <span class="icon-mask icon-log-in" aria-hidden="true"></span>
+                Sign in with Epic Games
               </button>
             </div>
             <div class="config-row" style="border-top:1px solid var(--element-border);padding-top:12px">
               <div class="config-label">Game Directory</div>
-              <div style="display:flex;gap:6px">
+              <div style="display:flex;align-items:center;gap:8px">
                 <input class="config-input" type="text" id="set-game-dir" style="flex:1" placeholder="Select..." onblur="saveSettings()">
-                <button class="icon-btn" onclick="openGameDir()" title="Open game folder" style="width:42px;height:42px;flex-shrink:0;border:1px solid var(--element-border);border-radius:50%">
+                <button class="icon-btn" id="game-dir-open" onclick="openGameDir()" title="Open game folder" style="width:42px;height:42px;flex-shrink:0;border:1px solid var(--element-border);border-radius:50%">
                   <svg class="lucide" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
                 </button>
+                <span id="lg-open-game-dir"></span>
               </div>
-              <div id="game-dir-path" style="font-size:12px;color:var(--placeholder);margin-top:6px;word-break:break-all;cursor:default"></div>
             </div>
             <div class="config-row">
               <div class="config-label">Wine Prefix</div>
@@ -837,13 +885,6 @@ html { scrollbar-width: none; }
               <input class="config-input" type="text" id="set-wine-bin" placeholder="wine" onblur="saveSettings()">
             </div>
 
-            <div class="config-inline" style="border-top:1px solid var(--element-border);padding-top:12px">
-              <div>
-                <div style="font-size:14px;font-weight:500">Privacy Policy</div>
-                <div style="font-size:12px;color:var(--placeholder);margin-top:2px">See what is sent and how to opt out</div>
-              </div>
-              <button class="cfg-btn" onclick="showPrivacyPolicy()">Read</button>
-            </div>
           </div>
         </div>
       </div>
@@ -858,6 +899,15 @@ html { scrollbar-width: none; }
     </button>
     <div id="cl-title">Changelog</div>
     <div id="cl-entries">
+    <div class="cl-entry">
+      <div class="cl-ver">v1.0</div>
+      <div class="cl-date">December 2026</div>
+      <div class="cl-item">Switched the default game build to 19.1s from AULStorageUnit</div>
+      <div class="cl-item">Added Epic Games sign-in and an Epic-only account fixer</div>
+      <div class="cl-item">Epic codes are copied automatically and approval is detected without clicking</div>
+      <div class="cl-item">Older versions are marked as unsupported unless you own the game</div>
+      <div class="cl-item">Mods, launch delay, and dialog sizing polish</div>
+    </div>
     <div class="cl-entry">
       <div class="cl-ver">v0.9</div>
       <div class="cl-date">November 2026</div>
@@ -944,7 +994,7 @@ html { scrollbar-width: none; }
   <div class="mods-card">
     <div class="mods-header">
       <div class="mods-title">Mods</div>
-      <button class="mods-close" onclick="toggleMods()">&#10005;</button>
+      <button class="mods-close" onclick="toggleMods()" aria-label="Close mods"><svg class="lucide" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
     </div>
     <div class="mods-layout">
       <div class="mods-sidebar">
@@ -961,29 +1011,8 @@ html { scrollbar-width: none; }
 <div id="fixer-overlay">
   <div id="fixer-card">
     <div id="fixer-icon"><div class="fixer-spinner"></div></div>
-    <div id="fixer-title">Connecting to Itch.io</div>
+    <div id="fixer-title">Connecting to Epic Games</div>
     <div id="fixer-sub">Complete authorization in your browser</div>
-  </div>
-</div>
-
-<div id="merge-overlay">
-  <div class="merge-card">
-    <div class="merge-head">
-      <div class="merge-title">Merge as Secondary</div>
-      <button class="merge-close" onclick="closeMergeDialog()" aria-label="Close">&#10005;</button>
-    </div>
-    <div class="merge-help">Paste the link (or just the token) of your MAIN account, the one that already has your progress, stars and cosmetics. Steam, Epic, Microsoft, Google Play and Apple all work; the platform is detected automatically.
-
-How to get it: launch Among Us on that platform. When the browser opens accounts.innersloth.com, copy the full URL from the address bar.
-
-Microsoft and Google links only work ONCE, right after the game opens them. If the page already loaded, launch the game again and grab a fresh link.</div>
-    <textarea id="merge-input" class="merge-input" spellcheck="false" placeholder="https://accounts.innersloth.com/account-management?store=steam&amp;token=..."></textarea>
-    <div id="merge-status" class="merge-status"></div>
-    <div class="merge-actions">
-      <button class="cfg-btn" id="merge-go" onclick="submitFixerMerge()">Start Merge</button>
-      <button class="cfg-btn" onclick="closeMergeDialog()">Cancel</button>
-      <button class="fixer-help" onclick="openFixerAccountPage()">Not sure where to find it?</button>
-    </div>
   </div>
 </div>
 
@@ -991,24 +1020,18 @@ Microsoft and Google links only work ONCE, right after the game opens them. If t
   <div class="merge-card">
     <div class="merge-head">
       <div>
-        <div class="merge-title">Account Settings</div>
-        <div class="merge-help" style="margin-top:2px">Manage the active itch.io account.</div>
+        <div class="merge-title">Epic Games Fixer</div>
+        <div class="merge-help" style="margin-top:2px">Sign in with Epic Games.</div>
       </div>
-      <button class="merge-close" onclick="closeAccountPage()" aria-label="Close">&#10005;</button>
+      <button class="merge-close" onclick="closeAccountPage()" aria-label="Close"><svg class="lucide" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
     </div>
     <div id="account-page-user" style="font-size:13px;color:var(--slider);margin-top:8px"></div>
-    <div id="fixer-account" class="fixer-account" style="display:none">
-      <div id="fixer-au" class="fixer-au">No Among Us data yet</div>
-      <div id="fixer-merged" class="fixer-merged" style="display:none"></div>
-      <div id="fixer-account-error" class="fixer-account-error" style="display:none"></div>
-      <div class="fixer-actions">
-        <button class="cfg-btn" onclick="linkFixerPrimary()">Link as Primary</button>
-        <button class="cfg-btn" onclick="openMergeDialog()">Merge as Secondary</button>
-        <button class="cfg-btn fixer-danger" onclick="confirmFixerUnlink()">Unlink itch.io</button>
-        <button class="fixer-help" onclick="showFixerHelp()">Which one?</button>
-      </div>
+    <div id="epic-status" class="fixer-au" style="margin-top:12px">Epic Games: not signed in</div>
+    <div id="fixer-account-error" class="fixer-account-error" style="display:none"></div>
+    <div class="fixer-actions">
+      <button id="epic-signin" class="cfg-btn" onclick="startEpicLogin()">Sign in with Epic Games</button>
+      <button id="epic-signout" class="fixer-help" style="display:none" onclick="signOutEpic()">Sign out of Epic</button>
     </div>
-    <div id="account-logged-out" class="account-note">Not logged in. Close this page and use <strong>Run Fixer</strong> in Settings to authorize itch.io first.</div>
   </div>
 </div>
 
@@ -1025,13 +1048,14 @@ Microsoft and Google links only work ONCE, right after the game opens them. If t
     <p class="dlg-desc" id="dlg-desc">Are you sure?</p>
     <div class="dlg-actions" id="dlg-actions">
       <button class="dlg-btn dlg-btn-yes" type="button" id="dlg-yes" onclick="dialogYes()"><span>Yes</span></button>
+      <button class="dlg-btn dlg-btn-alt" type="button" id="dlg-alt" style="display:none" onclick="dialogAlt()"><span>Other</span></button>
       <button class="dlg-btn dlg-btn-no" type="button" id="dlg-no" onclick="dialogNo()"><span>No</span></button>
     </div>
   </div>
 </div>
 
 <script type="module">
-import { Renderer, Program, Mesh, Triangle } from 'https://esm.sh/ogl@1.0.11';
+import { Renderer, Program, Mesh, Triangle } from '/static/ogl.js';
 
 
 function hexToVec3(hex) {
@@ -1088,7 +1112,7 @@ float plasma(vec3 r, vec2 freq, vec4 tc) {
 
 float raymarch(vec3 pos, vec3 dir, vec2 freq, vec4 tc) {
   float dist = 0.0;
-  for (int i = 0; i < 128; i++) {
+  for (int i = 0; i < 40; i++) {
     if (float(i) >= uSteps) break;
     float dscene = plasma(pos + dist * dir, freq, tc);
     if (abs(dscene) < 0.1) break;
@@ -1155,12 +1179,17 @@ const THEME_COLORS = {
 };
 
 const container = document.getElementById('waves');
-const renderer = new Renderer({ alpha: true, premultipliedAlpha: false, webgl2: false });
+// Keep the wave frame readable so the glass controls can refract it instead of falling back to the page colour.
+// Render the wave at 65% resolution and 30 fps: same look, much less CPU/GPU work.
+const WAVE_DPR = Math.min(window.devicePixelRatio || 1, 1) * 0.55;
+const renderer = new Renderer({ alpha: true, premultipliedAlpha: true, webgl2: false, preserveDrawingBuffer: true, antialias: false, depth: false, stencil: false, dpr: WAVE_DPR });
 const gl = renderer.gl;
 gl.clearColor(0, 0, 0, 0);
 
 let program;
-let paused = false;
+let paused = document.hidden || !document.hasFocus();
+let lastDraw = 0;
+const FRAME_MS = 40;
 let currentMouse = [0.5, 0.5];
 let targetMouse = [0.5, 0.5];
 
@@ -1194,7 +1223,7 @@ function uniformsFor(colors) {
     uSpeed: { value: 0.4 }, uAmplitude: { value: 2.5 }, uWaveScale: { value: 0.6 },
     uWaveRatio: { value: 0.9 }, uSwell: { value: 35.0 }, uTurbulence: { value: 20.0 },
     uTilt: { value: 1.11 }, uZoom: { value: 1.0 }, uHeight: { value: 5.5 },
-    uFogDepth: { value: 15.0 }, uSteps: { value: 70.0 }, uBrightness: { value: 1.0 },
+    uFogDepth: { value: 15.0 }, uSteps: { value: 28.0 }, uBrightness: { value: 1.0 },
     uOpacity: { value: 1.0 }, uGrain: { value: 1.0 }, uGrainIntensity: { value: 0.05 },
     uParallax: { value: 0.5 }, uEnableMouse: { value: true },
     uHorizonColor: { value: hexToVec3(colors[0]) }, uWaveColor: { value: hexToVec3(colors[1]) },
@@ -1239,6 +1268,8 @@ window.applyBackground('dark');
 function update(time) {
   if (paused) return;
   requestAnimationFrame(update);
+  if (time - lastDraw < FRAME_MS) return;
+  lastDraw = time;
   program.uniforms.uTime.value = time * 0.001;
 
   currentMouse[0] += 0.05 * (targetMouse[0] - currentMouse[0]);
@@ -1246,12 +1277,22 @@ function update(time) {
   program.uniforms.uMouse.value[0] = currentMouse[0];
   program.uniforms.uMouse.value[1] = currentMouse[1];
   renderer.render({ scene: mesh });
+  window.dispatchEvent(new Event('rigby-wave'));
 }
 
-document.addEventListener('visibilitychange', function() {
-  if (document.hidden) { paused = true; }
-  else if (paused) { paused = false; requestAnimationFrame(update); }
-});
+function syncWavePause() {
+  const next = document.hidden || !document.hasFocus();
+  if (next === paused) return;
+  paused = next;
+  if (!paused) {
+    lastDraw = 0;
+    requestAnimationFrame(update);
+  }
+}
+
+document.addEventListener('visibilitychange', syncWavePause);
+window.addEventListener('focus', syncWavePause);
+window.addEventListener('blur', syncWavePause);
 requestAnimationFrame(update);
 </script>
 <script>
@@ -1266,25 +1307,7 @@ let autoLaunchArmed = false;
 
 function $(id) { return document.getElementById(id); }
 
-let dialogState = { onConfirm: null, onDismiss: null };
-
-const PRIVACY_TEXT = [
-  'Rigby Launcher privacy policy',
-  '',
-  'What is sent',
-  'On the first launch of a new installation, one anonymous install event is sent. It only says that a new installation started. If you choose Share OS, it also includes your operating system family (for example Windows or Linux). No account, game, settings, mods, or persistent identifier is included.',
-  '',
-  'Your choice',
-  'The startup prompt lets you share your OS or send the install count only. The install event is sent once either way; failed attempts are not retried.',
-  '',
-  'How it is sent',
-  'The event goes through a proxy to a private Discord webhook. As with any web request, the proxy and Discord may process standard metadata such as IP address and time; the launcher does not add those fields.',
-  '',
-  'How often',
-  'At most once per installation. Local markers prevent repeats and rate limiting. Existing installations are not counted as new users.',
-  '',
-  'Full policy: github.com/pileton/rigby-launcher/blob/main/PRIVACY.md'
-].join(String.fromCharCode(10));
+let dialogState = { onConfirm: null, onDismiss: null, onAlt: null };
 
 const TELEMETRY_PROMPT_TEXT = [
   'Rigby Launcher sends one anonymous install event on first launch. It never includes your account, game data, or a persistent identifier.',
@@ -1319,10 +1342,6 @@ async function sendTelemetryChoice(shareOs) {
   } catch(e) {}
 }
 
-function showPrivacyPolicy() {
-  showDialog({ title: 'Privacy Policy', desc: PRIVACY_TEXT, yes: 'Close', variant: 'info', tall: true });
-}
-
 function showDialog(opts) {
   opts = opts || {};
   $('dlg-title').textContent = opts.title || 'Confirm ?';
@@ -1337,6 +1356,17 @@ function showDialog(opts) {
     noBtn.style.display = 'none';
     $('dlg-actions').classList.add('single');
   }
+  const altBtn = $('dlg-alt');
+  if (opts.alt) {
+    altBtn.style.display = '';
+    altBtn.querySelector('span').textContent = opts.alt;
+    $('dlg-actions').classList.remove('single');
+    $('dlg-actions').classList.add('triple');
+  } else {
+    altBtn.style.display = 'none';
+    $('dlg-actions').classList.remove('triple');
+    if (!opts.no) $('dlg-actions').classList.add('single');
+  }
   $('dlg').classList.toggle('info', opts.variant === 'info');
   const tall = opts.variant === 'danger' || opts.tall === true;
   $('dlg').classList.toggle('tall', tall);
@@ -1350,6 +1380,7 @@ function showDialog(opts) {
   }
   dialogState.onConfirm = opts.onConfirm || null;
   dialogState.onDismiss = opts.onDismiss || null;
+  dialogState.onAlt = opts.onAlt || null;
   $('dlg-overlay').classList.add('open');
 }
 
@@ -1357,31 +1388,38 @@ function hideDialog() { $('dlg-overlay').classList.remove('open'); }
 
 function dialogYes() {
   const fn = dialogState.onConfirm;
-  dialogState = { onConfirm: null, onDismiss: null };
+  dialogState = { onConfirm: null, onDismiss: null, onAlt: null };
+  hideDialog();
+  if (fn) fn();
+}
+
+function dialogAlt() {
+  const fn = dialogState.onAlt;
+  dialogState = { onConfirm: null, onDismiss: null, onAlt: null };
   hideDialog();
   if (fn) fn();
 }
 
 function dialogNo() {
   const fn = dialogState.onDismiss;
-  dialogState = { onConfirm: null, onDismiss: null };
+  dialogState = { onConfirm: null, onDismiss: null, onAlt: null };
   hideDialog();
   if (fn) fn();
 }
 
 document.addEventListener('keydown', function(e) {
   if (e.key === 'Escape' && $('dlg-overlay').classList.contains('open')) dialogNo();
-  else if (e.key === 'Escape' && $('merge-overlay').classList.contains('open')) closeMergeDialog();
   else if (e.key === 'Escape' && $('account-overlay').classList.contains('open')) closeAccountPage();
+  else if (e.key === 'Escape' && $('mods-overlay').classList.contains('open')) toggleMods();
 });
 $('dlg-overlay').addEventListener('click', function(e) {
   if (e.target === this) dialogNo();
 });
-$('merge-overlay').addEventListener('click', function(e) {
-  if (e.target === this) closeMergeDialog();
-});
 $('account-overlay').addEventListener('click', function(e) {
   if (e.target === this) closeAccountPage();
+});
+$('mods-overlay').addEventListener('click', function(e) {
+  if (e.target === this) toggleMods();
 });
 
 function toggleSettings() {
@@ -1389,6 +1427,9 @@ function toggleSettings() {
   $('settings-area').classList.toggle('open', settingsOpen);
   $('gear-btn').classList.toggle('active', settingsOpen);
   if (settingsOpen) { $('settings-area').scrollTop = 0; refreshStatus(); checkLauncherUpdate(); }
+  window.dispatchEvent(new Event('rigby-theme'));
+  // The settings panel slides open or shut for 0.3 s: refresh the glass again once it rests.
+  setTimeout(function() { window.dispatchEvent(new Event('rigby-theme')); }, 360);
 }
 
 function toggleDropdown(id) {
@@ -1411,6 +1452,7 @@ async function selectVer(val) {
   selectDD('ver-dd', val);
   try { await fetch('/api/versions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ version: val }) }); } catch (e) {}
   await refreshVersionButton();
+  window.dispatchEvent(new Event('rigby-sync'));
 }
 
 async function refreshVersionButton() {
@@ -1428,10 +1470,12 @@ async function refreshVersionButton() {
 function selectTheme(val) {
   selectDD('theme-dd', val);
   document.documentElement.classList.remove('white', 'red', 'blue');
+  document.documentElement.classList.toggle('dark', val !== 'white');
   if (val === 'white') document.documentElement.classList.add('white');
   else if (val === 'red') document.documentElement.classList.add('red');
   else if (val === 'blue') document.documentElement.classList.add('blue');
   if (window.applyBackground && window.currentTheme !== val) window.applyBackground(val);
+  window.dispatchEvent(new Event('rigby-theme'));
   saveSettings();
 }
 
@@ -1482,7 +1526,7 @@ function setBtnState(mode) {
   } else if (mode === 'cancel') {
     btn.innerHTML = '<svg class="lucide" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg> Cancel';
   } else if (mode === 'play') {
-    btn.innerHTML = '<svg class="lucide" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg> Play';
+    btn.innerHTML = '<svg class="lucide" viewBox="0 0 24 24"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/></svg> Play';
   }
 }
 
@@ -1497,8 +1541,6 @@ function showFixerOverlay(title, sub, done) {
 
 function hideFixerOverlay() { $('fixer-overlay').classList.remove('open'); }
 
-let fixerAccountTimer = null;
-
 async function fixerPost(path, body) {
   const r = await fetch(path, {
     method: 'POST',
@@ -1509,202 +1551,139 @@ async function fixerPost(path, body) {
 }
 
 function renderFixerPanel(d) {
-  const panel = $('fixer-account');
-  if (!panel) return;
-  const logged = !!(d && d.logged_in);
-  panel.style.display = logged ? '' : 'none';
-  const loggedOut = $('account-logged-out');
-  if (loggedOut) loggedOut.style.display = logged ? 'none' : '';
-  if (!logged) return;
-  const busy = d.account_busy === true;
-  const au = d.among_us || '';
-  const auEl = $('fixer-au');
-  if (au) {
-    auEl.textContent = 'Among Us: ' + au;
-    auEl.style.color = 'var(--text)';
-  } else {
-    auEl.textContent = busy ? 'Checking Among Us account...' : 'No Among Us data yet';
-    auEl.style.color = 'var(--placeholder)';
+  epicSignedIn = !!(d && d.epic_logged_in);
+  const epicEl = $('epic-status');
+  if (epicEl) {
+    epicEl.textContent = epicSignedIn
+      ? 'Epic Games: ' + ((d && d.epic_name) || 'Connected')
+      : 'Epic Games: not signed in';
+    epicEl.style.color = epicSignedIn ? 'var(--text)' : 'var(--placeholder)';
   }
-  const plats = d.platforms || [];
-  const merged = $('fixer-merged');
-  merged.textContent = plats.length ? 'Merged with ' + plats.join(', ') : '';
-  merged.style.display = plats.length ? '' : 'none';
-  const err = d.eos_error || '';
+  const signOut = $('epic-signout');
+  if (signOut) signOut.style.display = epicSignedIn ? '' : 'none';
+  const signIn = $('epic-signin');
+  if (signIn) signIn.style.display = epicSignedIn ? 'none' : '';
   const errEl = $('fixer-account-error');
-  errEl.textContent = err;
-  errEl.style.display = err ? '' : 'none';
+  if (errEl) { errEl.textContent = ''; errEl.style.display = 'none'; }
 }
 
-async function loadFixerStatus(autoRefresh) {
+async function loadFixerStatus() {
   try {
     const r = await fetch('/api/fixer/status?light=1');
     const d = await r.json();
     renderFixerPanel(d);
-    if (autoRefresh && d.logged_in && !d.account_busy && !fixerAccountTimer) {
-      refreshFixerAccount();
-    }
     return d;
   } catch(e) {
     return null;
   }
 }
 
-async function refreshFixerAccount() {
-  try { await fixerPost('/api/fixer/account', {}); } catch(e) {}
-  pollFixerAccount();
+let epicSignedIn = false;
+let epicPollTimer = null;
+let epicPollInterval = 10000;
+let epicLoginDone = null;
+let firstPlayResolve = null;
+
+function finishEpicLogin(ok) {
+  const cb = epicLoginDone;
+  epicLoginDone = null;
+  if (cb) cb(!!ok);
 }
 
-function pollFixerAccount() {
-  if (fixerAccountTimer) return;
-  let tries = 0;
-  fixerAccountTimer = setInterval(async function() {
-    tries++;
-    try {
-      const r = await fetch('/api/fixer/status?light=1');
-      const d = await r.json();
-      renderFixerPanel(d);
-      if (!d.account_busy || tries > 90) {
-        clearInterval(fixerAccountTimer);
-        fixerAccountTimer = null;
-      }
-    } catch(e) {
-      if (tries > 10) {
-        clearInterval(fixerAccountTimer);
-        fixerAccountTimer = null;
-      }
-    }
-  }, 1000);
-}
-
-function showFixerHelp() {
-  showDialog({
-    title: 'Primary or Secondary ?',
-    desc: [
-      'PRIMARY makes this itch.io account your main account. Other accounts you link later take data FROM itch.io. Pick this if itch.io has your progress.',
-      '',
-      'SECONDARY makes this itch.io account RECEIVE data from your main account (Steam, Epic, Microsoft...). Pick this to bring your existing progress, stars and cosmetics onto itch.io. This is right for most people.',
-      '',
-      'Unlink wipes the itch.io side only. Your main account on other platforms is not touched.'
-    ].join(String.fromCharCode(10)),
-    yes: 'Got it', variant: 'info', tall: true
-  });
-}
-
-function openFixerAccountPage() {
-  window.location = 'https://accounts.innersloth.com/account-management';
-}
-
-async function linkFixerPrimary() {
-  try {
-    const d = await fixerPost('/api/fixer/link-primary', {});
-    if (d.ok) {
-      showDialog({ title: 'Official Account Page', desc: d.message || 'Your browser was opened. Link your other platform accounts there.', yes: 'OK', variant: 'info', tall: true });
-    } else {
-      showDialog({ title: 'Could Not Open', desc: d.message || 'The account page could not be opened.', yes: 'OK', variant: 'danger' });
-    }
-  } catch(e) {
-    showDialog({ title: 'Could Not Open', desc: 'Could not reach the launcher service.', yes: 'OK', variant: 'danger' });
-  }
-}
-
-function openMergeDialog() {
-  $('merge-input').value = '';
-  $('merge-go').disabled = false;
-  setMergeStatus('', '');
-  $('merge-overlay').classList.add('open');
-  setTimeout(function() { $('merge-input').focus(); }, 50);
-}
-
-function closeMergeDialog() { $('merge-overlay').classList.remove('open'); }
-
-function setMergeStatus(text, kind) {
-  const el = $('merge-status');
-  el.textContent = text || '';
-  el.className = 'merge-status' + (kind ? ' ' + kind : '');
-}
-
-async function submitFixerMerge() {
-  const raw = $('merge-input').value.trim();
-  if (!raw) {
-    setMergeStatus('Paste your account link or token first.', 'err');
+async function startEpicLogin(done) {
+  if (epicSignedIn || (state && state.epic_logged_in)) {
+    const name = (state && state.epic_name) || 'your Epic account';
+    showDialog({
+      title: 'Epic Games Connected',
+      desc: 'Already signed in as ' + name + '. Sign out in the account menu to use a different account.',
+      yes: 'OK', variant: 'info'
+    });
+    if (typeof done === 'function') done(true);
     return;
   }
-  const btn = $('merge-go');
-  btn.disabled = true;
-  setMergeStatus('Checking your main account... This can take a minute.', '');
+  epicLoginDone = typeof done === 'function' ? done : null;
+  if (epicPollTimer) { clearInterval(epicPollTimer); epicPollTimer = null; }
   try {
-    const d = await fixerPost('/api/fixer/merge/prepare', { credentials: raw });
+    const d = await fixerPost('/api/epic/login/start', {});
     if (!d.ok) {
-      setMergeStatus(d.message || 'The account could not be checked.', 'err');
-      btn.disabled = false;
+      showDialog({ title: 'Epic Sign-In Failed', desc: d.message || 'Could not start Epic sign-in.', yes: 'OK', variant: 'danger' });
+      finishEpicLogin(false);
       return;
     }
-    closeMergeDialog();
+    const uri = d.verification_uri || 'https://www.epicgames.com/activate';
+    epicPollInterval = Math.max(3000, Math.min(10000, (d.interval || 10) * 1000));
+    const auto = d.browser_opened
+      ? 'The activation page was opened in your browser.'
+      : 'Could not open your browser automatically. Open this URL yourself: ' + uri;
+    const codeLine = d.code_copied
+      ? 'Code copied to clipboard: ' + d.user_code
+      : 'Enter this code: ' + d.user_code;
     showDialog({
-      title: 'Confirm Merge ?',
-      desc: (d.summary || '') + String.fromCharCode(10, 10) + "Your itch.io progress will be replaced by your main account's. This cannot be undone.",
-      yes: 'Yes, merge', no: 'Cancel', variant: 'danger',
-      onConfirm: function() { doFixerMerge(d.confirm_id); },
-      onDismiss: function() { fixerPost('/api/fixer/merge/cancel', { confirm_id: d.confirm_id }).catch(function() {}); }
+      title: 'Sign in to Epic Games',
+      desc: auto + String.fromCharCode(10, 10) +
+            codeLine + String.fromCharCode(10, 10) +
+            'The code expires in about 10 minutes.',
+      yes: 'Open Page', no: 'Cancel', variant: 'info', tall: true,
+      onConfirm: async function() {
+        try {
+          const o = await fixerPost('/api/epic/login/open', {});
+          if (!o.ok && o.verification_uri) {
+            showDialog({ title: 'Open This Page', desc: o.verification_uri, yes: 'OK', variant: 'info', tall: true });
+          }
+        } catch(e) {}
+      },
+      onDismiss: function() {
+        if (epicPollTimer) { clearInterval(epicPollTimer); epicPollTimer = null; }
+        finishEpicLogin(false);
+      }
     });
+    // Start watching for the browser approval right away - the activation page
+    // was already opened automatically, so the user may never click "Open Page".
+    pollEpicLogin();
   } catch(e) {
-    setMergeStatus('Could not reach the launcher service.', 'err');
-    btn.disabled = false;
+    showDialog({ title: 'Epic Sign-In Failed', desc: 'Could not reach the launcher service.', yes: 'OK', variant: 'danger' });
+    finishEpicLogin(false);
   }
 }
 
-async function doFixerMerge(confirmId) {
-  showFixerOverlay('Merging Accounts', 'This can take a minute. Do not close the launcher.', false);
-  try {
-    const d = await fixerPost('/api/fixer/merge/confirm', { confirm_id: confirmId, confirm: true });
-    hideFixerOverlay();
-    if (d.ok) {
-      showDialog({ title: 'Merge Complete', desc: d.message || 'Your accounts were merged.', yes: 'OK', variant: 'info', tall: true });
-      refreshFixerAccount();
-    } else {
-      showDialog({ title: 'Merge Failed', desc: d.message || 'The accounts could not be merged.', yes: 'OK', variant: 'danger' });
+async function pollEpicLogin() {
+  if (epicPollTimer) clearInterval(epicPollTimer);
+  let tries = 0;
+  epicPollTimer = setInterval(async function() {
+    tries++;
+    try {
+      const d = await fixerPost('/api/epic/login/poll', {});
+      if (d.ok) {
+        clearInterval(epicPollTimer); epicPollTimer = null;
+        epicSignedIn = true;
+        hideDialog();
+        loadFixerStatus(true);
+        refreshStatus();
+        finishEpicLogin(true);
+        return;
+      }
+      if (!d.pending) {
+        clearInterval(epicPollTimer); epicPollTimer = null;
+        showDialog({ title: 'Epic Sign-In Failed', desc: d.message || 'Could not finish Epic sign-in.', yes: 'OK', variant: 'danger' });
+        finishEpicLogin(false);
+        return;
+      }
+    } catch(e) {}
+    if (tries > 120) {
+      clearInterval(epicPollTimer); epicPollTimer = null;
+      showDialog({ title: 'Epic Sign-In Timed Out', desc: 'Start the sign-in again.', yes: 'OK', variant: 'danger' });
+      finishEpicLogin(false);
     }
-  } catch(e) {
-    hideFixerOverlay();
-    showDialog({ title: 'Merge Failed', desc: 'Could not reach the launcher service.', yes: 'OK', variant: 'danger' });
-  }
+  }, epicPollInterval);
 }
 
-function confirmFixerUnlink() {
-  showDialog({
-    title: 'Unlink itch.io ?',
-    desc: [
-      'READ THIS BEFORE YOU CLICK ANYTHING',
-      '',
-      "When you merge, your existing data on your itch.io Among Us account gets wiped (replaced by your main account's data).",
-      '',
-      'When you unlink that same itch.io Among Us account from a merged account, ALL the data on the itch.io side gets deleted. There is no undo.',
-      '',
-      'To get itch.io data again after unlinking you have to start from zero: open Among Us, set a birthdate, make a fresh account, and only THEN can it be merged again.',
-      '',
-      'Your main account on other platforms (Steam, Microsoft, Google, Epic...) is NOT touched. Only the itch.io side gets wiped.'
-    ].join(String.fromCharCode(10)),
-    yes: 'Unlink', no: 'Cancel', variant: 'danger', tall: true,
-    onConfirm: doFixerUnlink
-  });
-}
-
-async function doFixerUnlink() {
-  showFixerOverlay('Unlinking itch.io', 'The itch.io side will be wiped. This can take a moment.', false);
-  try {
-    const d = await fixerPost('/api/fixer/unlink', { confirm: true });
-    hideFixerOverlay();
-    if (d.ok) {
-      showDialog({ title: 'Unlinked', desc: d.message || 'The itch.io side was unlinked.', yes: 'OK', variant: 'info', tall: true });
-      refreshFixerAccount();
-    } else {
-      showDialog({ title: 'Unlink Failed', desc: d.message || 'The account could not be unlinked.', yes: 'OK', variant: 'danger' });
-    }
-  } catch(e) {
-    hideFixerOverlay();
-    showDialog({ title: 'Unlink Failed', desc: 'Could not reach the launcher service.', yes: 'OK', variant: 'danger' });
-  }
+async function signOutEpic() {
+  try { await fixerPost('/api/epic/logout', {}); } catch(e) {}
+  epicSignedIn = false;
+  if (state) { state.epic_logged_in = false; state.epic_name = ''; state.epic_avatar_url = ''; }
+  acctsSig = '';
+  loadFixerStatus(true);
+  refreshStatus();
 }
 
 function escHtml(value) {
@@ -1719,6 +1698,10 @@ async function loadChangelog() {
     const d = await r.json();
     const entries = d.entries || [];
     if (!entries.length) return;
+    if (window.__rigbyGlassReady) {
+      window.dispatchEvent(new CustomEvent('rigby-changelog', { detail: entries }));
+      return;
+    }
     $('cl-entries').innerHTML = entries.map(function(e) {
       const items = (e.items || []).map(function(i) { return '<div class="cl-item">' + escHtml(i) + '</div>'; }).join('');
       const date = e.date ? '<div class="cl-date">' + escHtml(e.date) + '</div>' : '';
@@ -1734,7 +1717,9 @@ async function pollCatalog(attempt) {
     if (d.loaded) {
       await loadVersions();
       await loadChangelog();
-      if ($('mods-overlay').classList.contains('open')) loadMods();
+      if ($('mods-overlay').classList.contains('open')) {
+        loadMods();
+      }
       return;
     }
   } catch(e) {}
@@ -1745,8 +1730,9 @@ function toggleChangelog() { var ov = $('cl-overlay'); ov.classList.toggle('open
 function openGithub() { window.location = 'https://github.com/pileton/rigby-launcher'; }
 
 async function runFixer() {
-  if (fixerRunning) return;
+  if (fixerRunning) return false;
   fixerRunning = true;
+  let signedIn = false;
   showFixerOverlay('Connecting to Itch.io', 'Complete authorization in your browser', false);
   try {
     await fetch('/api/fixer/login', { method: 'POST' });
@@ -1757,6 +1743,7 @@ async function runFixer() {
       const r = await fetch('/api/fixer/status');
       const d = await r.json();
       if (d.logged_in) {
+        signedIn = true;
         showFixerOverlay('Authorization Complete', 'Itch login saved successfully', true);
         await new Promise(r => setTimeout(r, 2000));
         break;
@@ -1768,6 +1755,47 @@ async function runFixer() {
   refreshStatus();
   loadAccts();
   loadFixerStatus(true);
+  return signedIn;
+}
+
+function finishFirstPlay(ok) {
+  const resolve = firstPlayResolve;
+  firstPlayResolve = null;
+  if (resolve) resolve(!!ok);
+}
+
+function askFirstPlaySignIn() {
+  return new Promise(function(resolve) {
+    firstPlayResolve = resolve;
+    // itch.io is only offered on itch builds; the Epic build is Epic-only.
+    const itchBuild = state && state.selected_is_epic_build === false;
+    const desc = itchBuild
+      ? [
+          'This is an itch.io build. Sign in with Epic Games to bring your progress to the Epic build, or use your itch.io account to play this version.',
+          '',
+          'You can also skip and play without signing in.'
+        ].join(String.fromCharCode(10))
+      : [
+          'Sign in with your Epic Games account to play this build.',
+          '',
+          'You can also skip and play without signing in.'
+        ].join(String.fromCharCode(10));
+    const opts = {
+      title: 'Sign in to Play', desc: desc,
+      yes: 'Epic Games', no: 'Skip', variant: 'info', tall: true,
+      onConfirm: function() { startEpicLogin(finishFirstPlay); },
+      onDismiss: function() { finishFirstPlay(true); }
+    };
+    if (itchBuild) {
+      opts.alt = 'Use itch.io';
+      opts.onAlt = async function() {
+        if (state.fixer && state.fixer.logged_in) { finishFirstPlay(true); return; }
+        const ok = await runFixer();
+        finishFirstPlay(ok);
+      };
+    }
+    showDialog(opts);
+  });
 }
 
 async function loadVersions() {
@@ -1776,13 +1804,14 @@ async function loadVersions() {
     const d = await r.json();
     const menu = $('ver-menu');
     menu.innerHTML = '';
+    const supported = d.supported || '19.1s';
     d.versions.forEach(v => {
       const item = document.createElement('div');
-      const isOld = parseFloat(v) < 17;
+      const isOld = v !== supported;
       item.className = 'dropdown-item' + (v === d.selected ? ' selected' : '') + (isOld ? ' ver-old' : '');
       item.dataset.val = v;
       item.textContent = v;
-      if (isOld) item.title = 'This version may not be supported by Innersloth.';
+      if (isOld) item.title = 'No longer supported unless you own the game.';
       item.onclick = function(e) { e.stopPropagation(); selectVer(v); };
       menu.appendChild(item);
     });
@@ -1790,13 +1819,14 @@ async function loadVersions() {
   } catch(e) {}
 }
 
-async function checkGameStatus() {
+async function checkGameStatus(prefetched) {
   try {
-    const r = await fetch('/api/status');
-    state = await r.json();
+    state = prefetched || await (await fetch('/api/status')).json();
+    refreshLaunchDelay();
     if (state.telemetry_prompt) showTelemetryPrompt();
     if (state.settings?.theme) {
       document.documentElement.classList.remove('white', 'red', 'blue');
+      document.documentElement.classList.toggle('dark', state.settings.theme !== 'white');
       if (state.settings.theme === 'white') document.documentElement.classList.add('white');
       else if (state.settings.theme === 'red') document.documentElement.classList.add('red');
       else if (state.settings.theme === 'blue') document.documentElement.classList.add('blue');
@@ -1832,6 +1862,7 @@ async function checkGameStatus() {
     }
   } catch(e) {}
   loadAccts();
+  window.dispatchEvent(new Event('rigby-sync'));
 }
 
 async function updateToLatest() {
@@ -1853,7 +1884,7 @@ async function updateToLatest() {
 }
 
 async function waitForLaunch(launchId) {
-  for (let i = 0; i < 120; i++) {
+  for (let i = 0; i < 200; i++) {
     await new Promise(r => setTimeout(r, 500));
     try {
       const r = await fetch('/api/launch/status?id=' + encodeURIComponent(launchId));
@@ -1877,9 +1908,11 @@ function showLaunchFailure(data) {
 
 async function handlePlay() {
   if (!state.wine_available || launching) return;
-  if (!state.fixer?.logged_in && !fixerRunning) {
+  if (!state.epic_logged_in && !fixerRunning && !firstPlayResolve &&
+      !localStorage.getItem('rigby-play-signin-seen')) {
+    localStorage.setItem('rigby-play-signin-seen', '1');
     $('dl-main').disabled = true;
-    await runFixer();
+    await askFirstPlaySignIn();
     $('dl-main').disabled = false;
   }
   if (launching) return;
@@ -1958,6 +1991,12 @@ async function handleDownload() {
   } catch(e) {}
 }
 
+function refreshLaunchDelay() {
+  const row = $('launch-delay-row');
+  const on = $('set-auto-launch');
+  if (row && on) row.style.display = on.checked ? '' : 'none';
+}
+
 async function refreshStatus() {
   try {
     const r = await fetch('/api/status');
@@ -1967,9 +2006,9 @@ async function refreshStatus() {
     $('set-game-dir').value = gd;
     $('set-wine-prefix').value = s.wine_prefix || '';
     $('set-wine-bin').value = s.wine_binary || 'wine';
-    if ($('game-dir-path')) $('game-dir-path').textContent = gd ? (gd + '  •  ' + (state.game_installed ? 'Ready' : 'Not installed')) : 'No game directory detected';
     $('set-auto-update').checked = s.auto_download === true;
     $('set-auto-launch').checked = s.auto_launch === true;
+    refreshLaunchDelay();
     $('set-beta-watchdog').checked = s.beta_watchdog === true;
     if (s.beta_watchdog === true) {
       $('beta-toggles').classList.remove('collapsed');
@@ -1983,6 +2022,7 @@ async function refreshStatus() {
     const themeMenuItems = document.querySelectorAll('#theme-dd .dropdown-item');
     themeMenuItems.forEach(i => i.classList.toggle('selected', i.dataset.val === theme));
     document.documentElement.classList.remove('white', 'red', 'blue');
+    document.documentElement.classList.toggle('dark', theme !== 'white');
     if (theme === 'white') document.documentElement.classList.add('white');
     else if (theme === 'red') document.documentElement.classList.add('red');
     else if (theme === 'blue') document.documentElement.classList.add('blue');
@@ -1998,8 +2038,9 @@ async function refreshStatus() {
       const ve = $('csl-delay-v');
       if (ve) ve.textContent = delay + 's';
     }
-    if (!downloading) checkGameStatus();
+    if (!downloading) { checkGameStatus(state); return; }
     loadAccts();
+    window.dispatchEvent(new Event('rigby-sync'));
   } catch(e) {}
 }
 
@@ -2039,6 +2080,7 @@ async function flushPendingSettings() {
 async function saveSettings() {
   const payload = buildSettingsPayload();
   try { localStorage.setItem('rigby-settings-pending', payload); } catch(e) {}
+  window.dispatchEvent(new Event('rigby-sync'));
   if (navigator.sendBeacon) {
     const blob = new Blob([payload], { type: 'application/json' });
     if (navigator.sendBeacon('/api/settings', blob)) return;
@@ -2071,7 +2113,7 @@ function toggleBetaTerminate(el) {
     desc: 'The game will be closed when resource usage stays high. Progress may be lost.',
     yes: 'Enable', no: 'Cancel', variant: 'danger',
     onConfirm: function() { saveSettings(); },
-    onDismiss: function() { el.checked = false; }
+    onDismiss: function() { el.checked = false; window.dispatchEvent(new Event('rigby-sync')); }
   });
 }
 
@@ -2119,10 +2161,15 @@ document.addEventListener('click', function(e) {
 
 var FROG_AVATAR = 'data:image/png;base64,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';
 
-async function loadAccts() {
+let acctsSig = '';
+async function loadAccts(force) {
   try {
     var r = await fetch('/api/accounts');
     var d = await r.json();
+    var epic = d.epic || {};
+    var esig = JSON.stringify(d) + '|' + (epicSignedIn ? '1' : '0');
+    if (!force && esig === acctsSig) return;
+    acctsSig = esig;
     var list = document.getElementById('acct-list');
     list.innerHTML = '';
     var pillImg = document.getElementById('acct-pfp');
@@ -2164,15 +2211,6 @@ async function loadAccts() {
       }
       var actions = document.createElement('div');
       actions.className = 'acct-actions';
-      var settingsBtn = document.createElement('button');
-      settingsBtn.className = 'acct-settings';
-      settingsBtn.type = 'button';
-      settingsBtn.title = 'Account settings';
-      settingsBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
-      (function(aid, active, name) {
-        settingsBtn.onclick = function(e) { e.stopPropagation(); openAccountSettings(aid, active, name); };
-      })(acc.id, acc.active === true, acc.username || '');
-      actions.appendChild(settingsBtn);
       var removeBtn = document.createElement('button');
       removeBtn.className = 'acct-remove';
       removeBtn.type = 'button';
@@ -2193,12 +2231,47 @@ async function loadAccts() {
       pillImg.style.display = '';
       pillName.textContent = d.accounts[0].username || 'Account';
     }
-    if (!activeFound && d.accounts.length === 0) {
+    var epicOn = !!(epic.logged_in || epicSignedIn || (state && state.epic_logged_in));
+    if (epic.logged_in) epicSignedIn = true;
+    if (epicOn) {
+      var ename = epic.name || (state && state.epic_name) || 'Epic account';
+      var eavatar = epic.avatar_url || (state && state.epic_avatar_url) || '';
+      if (!activeFound) {
+        if (eavatar) { pillImg.style.display = ''; pillImg.src = eavatar; }
+        else { pillImg.style.display = 'none'; }
+        pillName.textContent = ename;
+      }
+      var epicItem = document.createElement('div');
+      epicItem.className = 'acct-item' + (activeFound ? '' : ' active');
+      if (eavatar) {
+        var eimg = document.createElement('img');
+        eimg.onerror = function() { this.onerror = null; this.src = FROG_AVATAR; };
+        eimg.src = eavatar; eimg.width = 28; eimg.height = 28;
+        epicItem.appendChild(eimg);
+      } else {
+        epicItem.innerHTML = '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M8 14c1-2 3-3 4-3s3 1 4 3"/></svg>';
+      }
+      var epicSpan = document.createElement('span');
+      epicSpan.textContent = ename;
+      epicItem.appendChild(epicSpan);
+      var epicActions = document.createElement('div');
+      epicActions.className = 'acct-actions';
+      var epicOut = document.createElement('button');
+      epicOut.className = 'acct-remove';
+      epicOut.type = 'button';
+      epicOut.title = 'Sign out of Epic Games';
+      epicOut.textContent = '\u2715';
+      epicOut.onclick = function(e) { e.stopPropagation(); signOutEpic(); };
+      epicActions.appendChild(epicOut);
+      epicItem.appendChild(epicActions);
+      list.appendChild(epicItem);
+    }
+    if (!activeFound && d.accounts.length === 0 && !epicOn) {
       pillImg.style.display = 'none';
       pillName.textContent = 'Account';
     }
-    var addBtn = document.getElementById('acct-add-btn');
-    addBtn.disabled = d.accounts.length >= d.max;
+    var addBtn = document.getElementById('epic-add-btn');
+    if (addBtn) addBtn.disabled = false;
   } catch(e) {}
 }
 
@@ -2280,9 +2353,10 @@ async function switchAccount(id) {
     method: 'POST', headers: {'Content-Type': 'application/json', 'X-Rigby-Request': '1'},
     body: JSON.stringify({id: id})
   });
-  loadAccts();
+  loadAccts(true);
   loadFixerStatus(true);
   document.getElementById('acct-drop').classList.remove('open');
+  window.dispatchEvent(new Event('rigby-sync'));
 }
 
 function removeAccount(id) {
@@ -2296,19 +2370,23 @@ function removeAccount(id) {
           method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Rigby-Request': '1' },
           body: JSON.stringify({id: id})
         });
-        loadAccts();
+        loadAccts(true);
+        window.dispatchEvent(new Event('rigby-sync'));
       } catch (e) {}
     }
   });
 }
 
-let modsState = {version: '', category: ''};
+let modsState = {version: null, category: ''};
 let modsCache = {versions: [], categories: [], mods: [], installed: [], bepinex_installed: false, current_version: ''};
 
 function toggleMods() {
   const ov = $('mods-overlay');
   ov.classList.toggle('open');
-  if (ov.classList.contains('open')) loadMods();
+  if (ov.classList.contains('open')) {
+    modsState.version = null;
+    loadMods();
+  }
 }
 
 async function loadMods() {
@@ -2316,7 +2394,11 @@ async function loadMods() {
     const r = await fetch('/api/mods');
     const d = await r.json();
     modsCache = d;
-    if (!modsState.version) modsState.version = d.current_version || '';
+    // Default to the selected game build (19.1s); the user can switch to all versions.
+    if (modsState.version === null) {
+      const cur = d.current_version || '';
+      modsState.version = (d.versions || []).includes(cur) ? cur : '';
+    }
     renderModFilters();
     renderMods();
   } catch(e) {}

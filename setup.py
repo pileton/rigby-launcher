@@ -2,7 +2,7 @@ from setuptools import setup, find_packages
 
 setup(
     name="rigby-launcher",
-    version="0.9",
+    version="1.0",
     description="Rigby Launcher - Among Us game launcher with integrated Epic games Login Fixer",
     packages=find_packages(),
     python_requires=">=3.8",

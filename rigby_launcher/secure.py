@@ -200,6 +200,19 @@ def account_id():
     return secrets.token_hex(12)
 
 
+def _protect_epic(data, encrypt_it):
+    epic = data.get("epic")
+    if not isinstance(epic, dict):
+        return
+    token = epic.get("token", "")
+    if not token:
+        return
+    if encrypt_it and not is_encrypted(token):
+        epic["token"] = encrypt(token)
+    elif not encrypt_it and is_encrypted(token):
+        epic["token"] = decrypt(token)
+
+
 def for_disk(settings):
     """Copy of settings safe to write: tokens encrypted, every account has an id."""
     data = copy.deepcopy(settings)
@@ -209,6 +222,7 @@ def for_disk(settings):
             acc["token"] = encrypt(token)
         if not acc.get("id"):
             acc["id"] = account_id()
+    _protect_epic(data, True)
     return data
 
 
@@ -221,6 +235,7 @@ def from_disk(data):
             acc["token"] = decrypt(token)
         if not acc.get("id"):
             acc["id"] = account_id()
+    _protect_epic(result, False)
     return result
 
 
@@ -229,6 +244,9 @@ def public_settings(settings):
     data = copy.deepcopy(settings)
     for acc in data.get("accounts", []):
         acc["token"] = ""
+    _protect_epic(data, False)
+    if isinstance(data.get("epic"), dict):
+        data["epic"]["token"] = ""
     return data
 
 

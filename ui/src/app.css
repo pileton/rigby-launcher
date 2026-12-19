@@ -1,0 +1,224 @@
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+@source "./**/*.{ts,tsx}";
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Tailwind's preflight is not loaded: reset native form chrome inside glass hosts so
+   inputs and buttons keep the glass look instead of the browser's theme controls. */
+[data-glass-host],
+[data-glass-popup] { -webkit-appearance: none; appearance: none; }
+:where([data-glass-host] button, button[data-glass-host], [data-glass-popup] button) {
+  -webkit-appearance: none;
+  appearance: none;
+  border: 0;
+  background: transparent;
+  outline: none;
+  box-shadow: none;
+  padding: 0;
+  margin: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+:where([data-glass-host] button:disabled, [data-glass-popup] button:disabled) { cursor: default; }
+:where([data-glass-host] input, [data-glass-host] textarea, [data-glass-popup] input, [data-glass-popup] textarea) {
+  -webkit-appearance: none;
+  appearance: none;
+  border: 0;
+  background: transparent;
+  outline: none;
+  box-shadow: none;
+  padding: 0;
+  margin: 0;
+  color: inherit;
+  font: inherit;
+}
+[data-glass-host] input::placeholder,
+[data-glass-popup] input::placeholder { color: currentColor; opacity: 0.5; }
+
+/* Every glass control is clear in every theme: no fill, no color, no outline. */
+[data-glass-host],
+[data-glass-anchor] {
+  background: transparent !important;
+  border: 0 !important;
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+/* Fits the kit into the launcher's own measurements without touching its internals. */
+.lg-version { width: 152px !important; }
+.lg-theme { width: 132px !important; }
+.lg-slider { display: flex; flex: 1; max-width: 260px; min-width: 0; }
+.lg-slider [data-theme] { max-width: none; }
+.lg-switch { display: inline-flex; align-items: center; flex-shrink: 0; transition: opacity 0.15s ease; }
+.glass-theme-open .lg-switch { opacity: 0; }
+#rigby-glass-root { display: contents; }
+
+/* Form controls do not inherit the page font by default once Tailwind's preflight is
+   left out; without this the glass buttons fall back to the browser's own UI font. */
+[data-glass-host],
+[data-glass-popup] { font-family: inherit !important; }
+
+.lg-primary {
+  height: 54px !important;
+  padding-left: 44px !important;
+  padding-right: 44px !important;
+  border-radius: 22px !important;
+  border: 0 !important;
+  font-size: 16px !important;
+  font-weight: 600 !important;
+  /* The glass picks the dark page's "light" tone (white tint, clear body), whose fallback
+     text colour is near-black; the launcher's own text colour is the readable one. */
+  color: var(--text) !important;
+}
+.lg-primary svg { width: 22px; height: 22px; }
+.lg-mods {
+  height: 40px !important;
+  padding-left: 28px !important;
+  padding-right: 28px !important;
+  border-radius: 18px !important;
+  border: 0 !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  color: var(--text) !important;
+}
+.lg-mods svg { width: 20px; height: 20px; }
+
+/* Match the old launcher's dropdown type instead of the kit's larger defaults. */
+.lg-version button,
+.lg-theme button { font-size: 14px !important; font-weight: 500 !important; color: var(--text) !important; }
+[data-glass-popup] [role="option"] { font-size: 13px !important; font-weight: 500 !important; }
+
+/* Popover content carries the UA popover border (3px) when Tailwind preflight is
+   omitted; it reads as a white outline around the select list. */
+[data-glass-popup] { border: 0 !important; }
+[data-glass-popup][data-glass-off] {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+[data-glass-popup] [data-glass-card-shadow] { box-shadow: none !important; }
+
+/* Keep the list short enough to open below the trigger in the launcher's default
+   900x620 window, and hide its scrollbar (the kit shows it as a stray line). */
+[data-glass-popup] [role="listbox"] {
+  max-height: min(18rem, 35vh) !important;
+  scrollbar-width: none;
+}
+[data-glass-popup] [role="listbox"]::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/* The library's switch host is a plain <button>; without Tailwind's preflight the
+   browser draws its own border and grey fill around the WebGL track. */
+.lg-switch button {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+
+/* One glass card for the whole changelog; the list scrolls inside it. */
+.lg-changelog-card {
+  width: min(460px, calc(100vw - 48px));
+  max-height: 74vh;
+  padding: 22px 26px 8px;
+  display: flex;
+  flex-direction: column;
+  color: var(--text);
+}
+.lg-changelog-head { display: flex; align-items: center; justify-content: space-between; }
+.lg-changelog-title { font-size: 20px; font-weight: 600; line-height: 1.2; }
+.lg-changelog-close {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 34px; height: 34px; border: 0; background: transparent; color: var(--icon);
+  cursor: pointer; padding: 0; border-radius: 11px;
+  transition: background 0.18s ease, color 0.18s ease, transform 0.15s ease;
+}
+.lg-changelog-close:hover { color: var(--text); background: var(--hover); }
+.lg-changelog-close:active { transform: scale(0.92); }
+.lg-changelog-close svg { width: 18px; height: 18px; }
+.lg-changelog-list {
+  overflow-y: auto; padding: 14px 4px 4px 0;
+  scrollbar-width: none;
+}
+.lg-changelog-list::-webkit-scrollbar { width: 0; height: 0; }
+
+/* Game folder button: GlassButton replaces the plain folder button. */
+.glass-ui #game-dir-open { display: none !important; }
+.lg-icon-btn { color: var(--text) !important; padding-left: 0 !important; padding-right: 0 !important; }
+
+/* The originals stay in the page as the source of truth; they are hidden only once
+   the React controls have mounted, so a missing bundle leaves the plain UI usable. */
+/* Account dropdown: liquid glass trigger + menu, styled to sit in the title bar. */
+.glass-ui #acct-pill, .glass-ui #acct-drop { display: none !important; }
+#lg-acct { display: flex; align-items: center; }
+.lg-acct-trigger {
+  height: 38px !important; max-width: 210px; gap: 7px !important;
+  padding: 4px 10px 4px 5px !important; border-radius: 999px !important;
+  color: var(--text) !important; font-size: 13px !important; font-weight: 500 !important;
+}
+.lg-acct-trigger > span:not(.lg-acct-avatar) { min-width: 0; }
+.lg-acct-avatar {
+  width: 26px; height: 26px; border-radius: 50%; flex-shrink: 0;
+  object-fit: cover; display: inline-flex; align-items: center; justify-content: center;
+  overflow: hidden; background: rgba(255, 255, 255, 0.09);
+  color: #fff; font-size: 12px; font-weight: 700; line-height: 1; user-select: none;
+}
+.lg-acct-initial { background: linear-gradient(135deg, #4a4f6a, #232532); border: 1px solid rgba(255, 255, 255, 0.12); }
+.lg-acct-epic { background: linear-gradient(135deg, #2f3542, #11141c); }
+html.white .lg-acct-initial { background: linear-gradient(135deg, #3f4458, #181a24); }
+.lg-acct-empty { color: var(--icon); }
+.lg-acct-empty svg { width: 16px; height: 16px; }
+.lg-acct-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 138px; }
+.lg-acct-trigger .lg-acct-chevron { width: 13px !important; height: 13px !important; opacity: 0.6; flex-shrink: 0; }
+.lg-acct-menu {
+  min-width: 236px !important; padding: 6px !important;
+  border-radius: 22px !important; color: var(--text) !important;
+}
+.lg-acct-row {
+  height: 46px !important; padding: 0 8px !important; gap: 10px !important;
+  border-radius: 14px !important; font-size: 13px !important; font-weight: 500 !important;
+  color: var(--text) !important;
+}
+.lg-acct-row-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lg-acct-grow { flex: 1; min-width: 4px; }
+.lg-acct-check { width: 16px !important; height: 16px !important; color: var(--slider); flex-shrink: 0; }
+.lg-acct-action {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 30px; height: 30px; padding: 0; border: 0; border-radius: 9px;
+  background: transparent; color: var(--icon); cursor: pointer; flex-shrink: 0;
+  transition: background 0.15s ease, color 0.15s ease, transform 0.15s ease;
+}
+.lg-acct-action:hover { background: var(--hover); color: var(--text); }
+.lg-acct-action:active { transform: scale(0.92); }
+.lg-acct-action svg { width: 16px !important; height: 16px !important; }
+.lg-acct-add {
+  height: 38px !important; padding: 0 10px !important; gap: 8px !important;
+  margin-top: 2px; border-radius: 14px !important; font-size: 13px !important;
+  font-weight: 500 !important; color: var(--placeholder) !important;
+}
+.lg-acct-add:hover { color: var(--text) !important; }
+.lg-acct-add-icon { width: 16px !important; height: 16px !important; }
+
+.glass-ui #dl-main,
+.glass-ui #mods-btn,
+.glass-ui #ver-dd,
+.glass-ui #theme-dd,
+.glass-ui .slider-wrap,
+.glass-ui .toggle {
+  display: none !important;
+}
+.glass-ui #cl-card {
+  width: auto; max-height: none; padding: 0;
+  background: none; border: 0; overflow: visible;
+}
+.glass-ui #cl-title,
+.glass-ui #cl-entries,
+.glass-ui #cl-close {
+  display: none !important;
+}

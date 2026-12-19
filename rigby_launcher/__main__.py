@@ -4,7 +4,7 @@ import subprocess
 import sys
 import threading
 import time
-from http.server import HTTPServer
+from http.server import HTTPServer, ThreadingHTTPServer
 from urllib.parse import urlparse
 
 from rigby_launcher.server import APIHandler, DATA_DIR, _prefetch_icons, ensure_catalog, init_telemetry
@@ -57,7 +57,7 @@ def _acquire_instance_lock():
 def _find_port(start):
     for port in range(start, start + 100):
         try:
-            s = HTTPServer((BIND_HOST, port), APIHandler)
+            s = ThreadingHTTPServer((BIND_HOST, port), APIHandler)
             return port, s
         except OSError:
             continue

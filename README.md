@@ -51,7 +51,7 @@ fails, the last cached catalog is used, then the built-ins.
 - `versions`: add a version link, e.g. `"20I": "https://.../app.zip"`.
 - `mods`: add a mod object with `id`, `name`, `version` (array), `categories`,
   `description`, `image`, `url`, and optional `bepinex` links.
-- `changelog`: add `{"version": "v0.9", "date": "Month 2026", "items": [...]}`.
+- `changelog`: add `{"version": "v1.0", "date": "Month 2026", "items": [...]}`.
   Newest entries are shown first.
 
 `catalog.json` includes a `_help` field with the same notes. For local testing,
@@ -74,25 +74,25 @@ makepkg -si
 > On a Wayland-only session `makepkg -si` can fail because WebKit2GTK needs an X
 > display at build time. Install `xwayland` (or use an X11 session) and make sure
 > `base-devel`, `webkit2gtk-4.1` and `gtk3` are installed first. A pre-built
-> `rigby-launcher-0.9-1-any.pkg.tar.zst` is also published if building fails.
+> `rigby-launcher-1.0-1-any.pkg.tar.zst` is also published if building fails.
 
 #### Debian/Ubuntu (.deb)
 
 ```bash
-sudo dpkg -i rigby-launcher_0.9_all.deb
+sudo dpkg -i rigby-launcher_1.0_all.deb
 sudo apt install -f
 ```
 
 #### AppImage
 
 ```bash
-chmod +x rigby-launcher-0.9-x86_64.AppImage
-./rigby-launcher-0.9-x86_64.AppImage
+chmod +x rigby-launcher-1.0-x86_64.AppImage
+./rigby-launcher-1.0-x86_64.AppImage
 ```
 
 The AppImage uses the system `python3`, PyGObject, WebKit2GTK 4.1, `requests`,
 and Wine. If FUSE is unavailable, run it with
-`./rigby-launcher-0.9-x86_64.AppImage --appimage-extract-and-run`.
+`./rigby-launcher-1.0-x86_64.AppImage --appimage-extract-and-run`.
 
 #### Manual (pip)
 
