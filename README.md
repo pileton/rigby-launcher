@@ -15,18 +15,18 @@ also join our discord server
 ## Features
 
 - Download and manage multiple Among Us versions
-- One-click itch.io authorization
-- muli itch accounts
+- One-click Epic games authorization
+- Multi Epic accounts
 - Auto-update to latest releases
 - Auto-launch game on startup
 - Easy updating
 - Built-in mod manager
 - Fast launcher updates
-- Native linux support (mac not supported)
+- Native linux support (mac not supported!)
 - Better launcher perfomance than others!
 - Custom Wine prefix/binary support
 - Dark, Red, Blue and white themes
-- Glass-morphism UI with animated WebGL wave background
+- Liquid glass UI with animated WebGL wave background
 - Resource watchdog for low end devices
 - Smooth animations
 
@@ -65,7 +65,6 @@ back to the last cached copy and then the built-in list.
 ### Linux
 
 #### Arch Linux (PKGBUILD)
-(i recommend you build it yourself because arch builds get build last and may get released later than .deb or .exe)
 ```bash
 git clone https://github.com/pileton/rigby-launcher
 cd rigby-launcher
@@ -115,7 +114,7 @@ Or download the pre-built executable from Releases.
 
 ### Account token safety (v0.9+)
 
-Itch.io tokens are **encrypted at rest** in `settings.json` with authenticated
+Epic games tokens are **encrypted at rest** in `settings.json` with authenticated
 encryption (AES-GCM, with a pure-stdlib fallback). The key is kept in a separate
 `0600` file under the launcher data directory and is also mirrored to the OS
 keyring when one is available base64 is only used to write the ciphertext in
