@@ -2,7 +2,7 @@
 pkgname=rigby-launcher
 pkgver=0.9
 pkgrel=1
-pkgdesc="Rigby Launcher — a native launcher for Among Us with game version management, auto-download, and itch.io login fixer"
+pkgdesc="Rigby Launcher — a native launcher for Among Us with game version management, auto-download, and epic games login fixer"
 arch=('any')
 url="https://github.com/pileton/rigby-launcher"
 license=('custom: Rigby Launcher License')
