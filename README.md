@@ -1,10 +1,10 @@
 # Rigby Launcher
 
-Rigby Launcher a native launcher for Among Us on Linux (with Windows support, but no MacOS support!). it is very lightweight launcher, uses almost no ram (unlike electron) and it is supported on many distros! . it Features game version management, automatic downloads, epic games login fixer, and a glass-morphism UI with WebGL-animated background.
+Rigby Launcher a native launcher for Among Us on Linux (with Windows support, but no MacOS support!). it is very lightweight launcher, uses almost no ram (unlike electron) and it is supported on many distros! . it Features game version management, automatic downloads, Epic games login fixer, and a Liquid glass UI with WebGL-animated background.
 
 credits go to jogamerforges2021, without him this launcher wouldnt be possible
 
-also join our discord server 
+also join our Discord server 
 
 [![Discord](https://invidget.switchblade.xyz/MPzuWvg2BT?theme=dark)](https://discord.gg/MPzuWvg2BT)
 
@@ -14,7 +14,7 @@ also join our discord server
 
 ## Features
 
-- Download and manage multiple Among Us versions
+- Download and manage multiple Among Us versions (no longer supported unless you actually own the game on itch.io)
 - One-click Epic games authorization
 - Multi Epic accounts
 - Auto-update to latest releases
