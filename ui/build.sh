@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Build the liquid-glass React island into the Python package's static folder.
-# Run from anywhere; the launcher itself needs no Node/Bun at runtime.
 set -euo pipefail
 cd "$(dirname "$0")"
 

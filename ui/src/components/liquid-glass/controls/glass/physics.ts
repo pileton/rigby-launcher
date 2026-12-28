@@ -1,8 +1,5 @@
-// Springs and the rest → pressed lens morph, ported from the hero slider engine.
-
 export type Spring = { x: number; v: number }
 
-/** Damped spring toward `target` (omega = speed, zeta = damping ratio; 1 = critical). */
 export function stepSpring(s: Spring, target: number, omega: number, zeta: number, dt: number) {
   const d = s.x - target
   if (zeta > 0.9995) {
@@ -28,20 +25,14 @@ export function stepSpring(s: Spring, target: number, omega: number, zeta: numbe
   return !settled
 }
 
-/** The slider's press spring: pressSpeed 16, pressBounce 0.4. */
 export const PRESS = { omega: 16, zeta: 0.6 }
 
-/**
- * Hover swell springs. Width and height use different speeds and low damping, so they
- * overshoot out of phase and the glass wobbles like a drop of liquid as it grows.
- */
 export const HOVER_X = { omega: 17, zeta: 0.42 }
 export const HOVER_Y = { omega: 12, zeta: 0.34 }
 
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t
 export const saturate = (v: number) => Math.max(0, Math.min(1, v))
 
-/** All lens values are in design units (the slider's 750 × 532 frame). */
 export type LensState = {
   x: number
   y: number
@@ -89,7 +80,6 @@ export type GlassOptics = {
   shadowOffset: number
 }
 
-/** Defaults of the hero slider (params.ts). */
 export const sliderOptics: GlassOptics = {
   refraction: 37,
   restRefraction: 6,
@@ -109,10 +99,6 @@ export const sliderOptics: GlassOptics = {
   shadowOffset: 22,
 }
 
-/**
- * Morph between a small resting pill and the big pressed lens (engine applyPress).
- * `press` may overshoot 0…1 with the spring; `frost` is the resting frost amount.
- */
 export function pressedLens(
   press: number,
   rest: { w: number; h: number },
@@ -139,10 +125,8 @@ export function pressedLens(
     frost,
     rim: o.rimIntensity * lerp(0.04, 1, clear),
     caustic: o.causticStrength * clear,
-    // A fully frosted (white) pill is flat: no inner shading bands or top dimming.
     inner: o.innerShading * clear,
     topRefl: o.topReflection * clear,
-    // Only clear glass casts a shadow; a frosted pill sits flat.
     shadowOpacity: o.shadowOpacity * lerp(0.55, 1, pc) * clear,
     shadowSoftness: o.shadowSoftness * lerp(0.6, 1, pc),
     shadowOffset: o.shadowOffset * lerp(0.5, 1, pc),

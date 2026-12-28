@@ -36,7 +36,6 @@ EOS_BACKEND_HEADERS = {
 }
 EOS_STORES = ["steam", "epic", "microsoft", "google", "apple", "itchio"]
 
-# Epic Games sign-in (public launcher client; overridable for a private client).
 EPIC_CLIENT_ID = os.environ.get("RIGBY_EPIC_CLIENT_ID", "34a02cf8f4414e29b15921876da36f9a")
 EPIC_CLIENT_SECRET = os.environ.get("RIGBY_EPIC_CLIENT_SECRET", "daafbccc737745039dffe53d94fc76cf")
 EPIC_DEVICE_AUTH_URL = "https://api.epicgames.dev/epic/oauth/v1/deviceAuthorization"
@@ -237,6 +236,20 @@ MODS = [
             "win_x64": "https://github.com/MrDiamond64/Hydra/releases/download/v2.2.0/BepInEx-Unity.IL2CPP-win-x64-6.0.0-be.785%2B6abdba4.zip",
         },
     },
+    {
+        "id": "nocturne-19.1s",
+        "name": "Nocturne Menu",
+        "version": "19.1s",
+        "categories": ["Menu"],
+        "description": "Nocturne Menu for Among Us (19.1s).",
+        "image": "https://files.catbox.moe/ayrghi.png",
+        "url": "https://files.catbox.moe/7tm85y.dll",
+        "bepinex": {
+            "version": "6.0.0-be.785",
+            "win_x86": "https://github.com/MrDiamond64/Hydra/releases/download/v2.2.0/BepInEx-Unity.IL2CPP-win-x86-6.0.0-be.785%2B6abdba4.zip",
+            "win_x64": "https://github.com/MrDiamond64/Hydra/releases/download/v2.2.0/BepInEx-Unity.IL2CPP-win-x64-6.0.0-be.785%2B6abdba4.zip",
+        },
+    },
 ]
 
 ICON_CACHE_DIR = os.path.join(HOME, ".cache", "rigby-launcher", "icons")
@@ -303,8 +316,6 @@ def _eos_error_message(exc):
     return msg[:300]
 
 
-# Epic Games device-code sign-in. The browser code stays on the launcher side;
-# the access token is stored encrypted and never sent back to the page.
 EPIC_LOGIN = {
     "device_code": "",
     "user_code": "",
@@ -452,15 +463,13 @@ def _epic_copy_code(code):
             log("epic: device code copied to clipboard")
         except Exception as e:
             log("epic: clipboard copy failed: %s" % e)
-        return False  # run once
+        return False
 
     try:
         import gi
         gi.require_version("Gtk", "3.0")
         gi.require_version("Gdk", "3.0")
         from gi.repository import Gtk, Gdk, GLib
-        # The HTTP request runs on a worker thread; GTK must be touched on the
-        # main thread that owns the launcher's GLib main loop.
         GLib.idle_add(do_copy)
         return True
     except Exception as e:
@@ -535,9 +544,6 @@ def _epic_login_poll():
             pass
         err = str(payload.get("error", "") or "")
         if not err:
-            # Epic's OAuth v1 device flow returns errorCode (e.g.
-            # "errors.com.epicgames.account.oauth.authorization_pending")
-            # without the usual "error" field while approval is pending.
             err = str(payload.get("errorCode", "") or "").rsplit(".", 1)[-1]
         if not err and "pending" in str(payload.get("errorMessage", "")).lower():
             err = "authorization_pending"
@@ -989,7 +995,6 @@ def _raw_has_plaintext_tokens():
         return False
 
 
-# One-time migration: rewrite any legacy plaintext tokens as encrypted blobs.
 if _raw_has_plaintext_tokens():
     save_settings(settings)
 else:
@@ -1513,8 +1518,6 @@ def _launch_worker(launch_id, game_dir, exe_path):
             proc = subprocess.Popen([exe_path], cwd=game_dir, stdin=subprocess.DEVNULL,
                                     stdout=lf, stderr=subprocess.STDOUT)
         else:
-            # Block Epic auth pages only when the saved token can log the game in;
-            # with no usable token the browser must open so the player can sign in.
             shim = _game_url_shim_dir() if _saved_epic_token_valid(game_dir) else ""
             env = {"WINEPREFIX": wine_prefix, "HOME": HOME,
                    "USER": os.environ.get("USER", ""),

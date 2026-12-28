@@ -1,8 +1,5 @@
 'use client'
 
-// Behaviour (role, keyboard, the hidden input a form reads) comes from UI SDK's checkbox.
-// Needs @ui-sdk/core and @ui-sdk/react.
-
 import { Checkbox as CheckboxControl } from '@ui-sdk/react/checkbox'
 import { useId, useRef, type ReactNode } from 'react'
 
@@ -18,26 +15,20 @@ export type CheckboxProps = {
   label?: string
   description?: string
   theme?: Theme
-  /** Colour of the box while checked: a hex, rgb() or named colour, not a CSS variable. Defaults to the kit's blue. */
   color?: string
   shape?: 'rounded' | 'circle'
   size?: 'sm' | 'md' | 'lg'
   disabled?: boolean
-  /** Submits with the form around it under this name while checked. */
   name?: string
-  /** Lens swell while pressed. */
   swell?: number
 }
 
 const boxSizes = { sm: 18, md: 22, lg: 28 }
-// A 100-unit glass cap over a recessed box.
 const BOX = 100
 const MARGIN = { x: 40, top: 40, bottom: 120 }
-// The cap overhangs the box and bends it at rest too, so the glass always reads as glass.
 const CAP = 1.2
 const REST_BEND = 0.55
 
-/** Shared by Checkbox and RadioGroup: a glass cap over a recessed box whose mark draws beneath it. */
 export function useGlassCap({
   box,
   radius,
@@ -79,7 +70,6 @@ export function useGlassCap({
       const x = MARGIN.x * unit
       const y = MARGIN.top * unit
       const r = (radius / BOX) * box
-      // Recessed box, accent fill, then the mark — all beneath the glass.
       roundRect(bg, x, y, box, box, r)
       bg.fillStyle = tokens.well
       bg.fill()
@@ -138,7 +128,6 @@ export function Checkbox({
     color,
     drawMark(ctx, progress, cx, cy, b) {
       if (progress <= 0.02) return
-      // The check stroke draws itself in as the fill arrives.
       const pts = [
         [-0.27, 0.02],
         [-0.08, 0.2],

@@ -1,36 +1,18 @@
-// One shared WebGL2 context draws every glass control and copies the result into each control's
-// own <canvas>, so a page full of controls never runs into the browser's GPU context limit.
-//
-// A view supplies its scene as two Canvas2D layers — `bg` (what sits beneath the
-// glass: tracks, fills, labels) and `fg` (crisp content above it) — plus one lens in
-// design units. The lens shader is a port of the hero slider's glass pass.
-//
-// Plain WebGL2, no dependencies. It was written on three.js (WebGPURenderer on its WebGL
-// backend, the shader as a TSL node graph), and this draws the same pixels: FRAGMENT is the GLSL
-// three made of that graph, statement for statement, with its variables given names.
 import { HANDED_ON, LIGHT, stepSpring, type Spring } from '../../engine'
 import type { LensState } from './physics'
 import { glassTokens, hexToRgb, type GlassThemeName, type GlassTokens } from './tokens'
 
 export type GlassViewSpec = {
-  /** Canvas size in CSS px. */
   width: number
   height: number
-  /** CSS px per design unit. */
   unit: number
-  /** Advance animation; return true while anything still moves. */
   step?: (dt: number, reducedMotion: boolean) => boolean
-  /** Paint both layers (contexts are cleared and scaled to CSS px) and return the lens. */
   draw: (bg: CanvasRenderingContext2D, fg: CanvasRenderingContext2D, tokens: GlassTokens, theme: GlassThemeName) => LensState
-  /** 1 = foreground hides inside the clear lens so the refracted backdrop shows (segmented labels). */
   fgUnderLens?: number
-  /** Rim highlight leans toward the cursor. Off = fixed studio lighting. */
   cursorLight?: boolean
-  /** Redraw every frame even while nothing moves (the naive loop the site's demo compares against). */
   alwaysRender?: boolean
 }
 
-/** Running totals for one view: GPU passes and main-thread time spent in them. */
 export type GlassViewStats = { renders: number; ms: number }
 
 export type GlassViewHandle = {
@@ -39,7 +21,7 @@ export type GlassViewHandle = {
   stats: () => GlassViewStats
 }
 
-const SHADER_DPR_REF = 2.27 // device px per design unit of the hero slider on a typical laptop
+const SHADER_DPR_REF = 2.27
 
 type View = {
   canvas: HTMLCanvasElement
@@ -56,15 +38,11 @@ type View = {
   dirty: boolean
   visible: boolean
   surface: string
-  /** Last lens centre in design units, for aiming the cursor light. */
   lensX: number
   lensY: number
-  /** Where the cursor light last pointed, in half degrees (9999 = nowhere yet). */
   aim: number
-  /** Last lens half size in design units, as drawn (0 while it is hidden). */
   lensHx: number
   lensHy: number
-  /** Pointer light (LIGHT in engine.ts): how bright, where from the lens centre (CSS px), and why. */
   light: { glow: Spring; x: number; y: number; press: boolean; key: boolean }
   renders: number
   renderMs: number
@@ -74,7 +52,6 @@ type Vec2 = [number, number]
 type Vec3 = [number, number, number]
 type Vec4 = [number, number, number, number]
 
-/** What a view last asked the shader for. Lengths are in design units unless they say otherwise. */
 function createUniforms() {
   return {
     size: [1, 1] as Vec2,
@@ -104,17 +81,13 @@ function createUniforms() {
     frostEdge: [0.89, 0.89, 0.91] as Vec3,
     surface: [0.87, 0.87, 0.89] as Vec3,
     lensOn: 1,
-    // Cursor light: direction from the lens to the pointer and its fade-in amount.
     lightDir: [0, -1] as Vec2,
     lightMix: 0,
-    // Pointer light: its centre from the lens centre and its radius (design units), and how white.
     light: [0, 0, 1, 0] as Vec4,
     fgHide: 0,
   }
 }
 
-// The quad three's PlaneGeometry drew: two triangles that meet on the same diagonal, each corner
-// with its place in the layers (v = 1 at the top).
 const QUAD = new Float32Array([-1, 1, 0, 1, -1, -1, 0, 0, 1, 1, 1, 1, -1, -1, 0, 0, 1, -1, 1, 0, 1, 1, 1, 1])
 
 const VERTEX = `#version 300 es
@@ -127,21 +100,6 @@ void main() {
 }
 `
 
-// Hero slider constants (params.ts), as they stand in the shader: centre flatness 1.4 (its
-// inverse, 0.7142857142857143), normal strength 42, edge distortion 1.6, fresnel power 6, rim
-// width 1.1. The engine darkens linear colour; on sRGB values the same factor is k^(1 / 2.2),
-// the 0.45454545454545453 below. q… is the rounded box's distance, written out where it is used:
-// ( length( max( q, 0 ) ) + min( max( q.x, q.y ), 0 ) ) - radius.
-//
-// Do not tidy this source. A GPU's compiler rounds by the shape of an expression: the same maths
-// in helper functions, or the values as plain uniforms and not a block, came out one level of
-// colour off in a few pixels of every thousand controls. As it stands it matches three's output
-// on every pixel. (No backtick may appear in it: it is a template string.)
-//
-// Two things were changed in it since, both where GLSL leaves the result undefined and some GPUs
-// answer with a stray pixel: a squared value goes through abs() first (pow() of a negative base),
-// and the slope under sdfDir is not normalized where it is ( 0, 0 ). On a GPU that drew them right
-// the pixels are the same. perf/glsl/check.mjs finds such places.
 const FRAGMENT = `#version 300 es
 precision highp float;
 precision highp int;
@@ -255,12 +213,10 @@ void main() {
   baseTexel = texture( uBack, stBack );
   base = baseTexel;
 
-  // The lens: this pixel from its centre, and how far outside its edge (negative inside)
   local = ( ( p - uCenter ) / uStretch );
   q = ( ( abs( local ) - uHalf ) + vec2( uRadius ) );
   dist = ( ( length( max( q, 0.0 ) ) + min( max( q.x, q.y ), 0.0 ) ) - uRadius );
 
-  // Surface normal from the bevel height field (0 at the rim, 1 across the flat middle)
   qH = ( ( abs( local ) - uHalf ) + vec2( uRadius ) );
   h = sqrt( ( 1.0 - pow( ( 1.0 - pow( clamp( ( ( - ( ( length( max( qH, 0.0 ) ) + min( max( qH.x, qH.y ), 0.0 ) ) - uRadius ) ) / uBevel ), 0.0, 1.0 ), 0.7142857142857143 ) ), 2.0 ) ) );
   qHx = ( ( abs( ( local + vec2( 1.25, 0.0 ) ) ) - uHalf ) + vec2( uRadius ) );
@@ -270,14 +226,9 @@ void main() {
   edge = smoothstep( ( uBevel * 0.35 ), 0.0, ( - dist ) );
   qDx = ( ( abs( ( local + vec2( 1.25, 0.0 ) ) ) - uHalf ) + vec2( uRadius ) );
   qDy = ( ( abs( ( local + vec2( 0.0, 1.25 ) ) ) - uHalf ) + vec2( uRadius ) );
-  // On the diagonal of a box's flat middle a step to either side leaves the distance as it was:
-  // the slope is ( 0, 0 ), and normalize() of that is not a number, which some GPUs draw as a
-  // stray pixel. There the glass is flat, so it faces nowhere. Every other pixel is as it was.
   sdfSlope = vec2( ( ( ( length( max( qDx, 0.0 ) ) + min( max( qDx.x, qDx.y ), 0.0 ) ) - uRadius ) - dist ), ( ( ( length( max( qDy, 0.0 ) ) + min( max( qDy.x, qDy.y ), 0.0 ) ) - uRadius ) - dist ) );
   sdfDir = ( dot( sdfSlope, sdfSlope ) > 0.0 ) ? normalize( sdfSlope ) : vec2( 0.0 );
 
-  // Refraction with chromatic dispersion; the layers are read where nothing was drawn as the
-  // surface the control sits on
   refr = ( - ( ( sdfDir * vec2( uRefract ) ) * vec2( pow( edge, 1.6 ) ) ) );
   origin = ( uCenter + uShift );
   magnified = ( local * vec2( ( 1.0 / ( ( uMag * h ) + 1.0 ) ) ) );
@@ -298,14 +249,11 @@ void main() {
   texelB = textureLod( uBack, stB, lod );
   glass = vec3( ( texelR.xyz + ( vec3( ( 1.0 - texelR.w ) ) * uSurface ) ).x, ( texelG.xyz + ( vec3( ( 1.0 - texelG.w ) ) * uSurface ) ).y, ( texelB.xyz + ( vec3( ( 1.0 - texelB.w ) ) * uSurface ) ).z );
 
-  // Top reflection
   nx = ( local.x / uHalf.x );
   glass = ( glass * pow( clamp( ( vec3( 1.0 ) - ( vec3( 1.0, 1.0, 0.72 ) * vec3( ( ( ( ( smoothstep( 0.75, -0.05, ( local.y / uHalf.y ) ) * ( ( nx * -0.12 ) + 1.0 ) ) * uTopRefl ) * 0.6 ) + 0.02 ) ) ) ), vec3( 0.0 ), vec3( 1.0 ) ), vec3( 0.45454545454545453 ) ) );
 
-  // Frosted resting state
   glass = mix( glass, mix( uFrostCenter, uFrostEdge, pow( depth, 1.6 ) ), uFrost );
 
-  // Inner shading
   up = clamp( ( - sdfDir.y ), 0.0, 1.0 );
   left = clamp( ( - sdfDir.x ), 0.0, 1.0 );
   right = clamp( sdfDir.x, 0.0, 1.0 );
@@ -314,10 +262,6 @@ void main() {
   glass = ( glass * vec3( pow( clamp( ( 1.0 - ( ( ( smoothstep( ( uBevel * -0.73 ), ( uBevel * -0.13 ), dist ) * left ) * uInner ) * 2.0 ) ), 0.0, 1.0 ), 0.45454545454545453 ) ) );
   glass = ( glass * vec3( pow( clamp( ( 1.0 - ( ( ( exp( ( - pow( abs( ( ( dist + ( uBevel * 0.45 ) ) / ( uBevel * 0.26 ) ) ), 2.0 ) ) ) * ( ( ( ( right * 0.9 ) + ( up * 0.5 ) ) + ( left * 0.4 ) ) + ( down * 0.3 ) ) ) * uInner ) * 1.5 ) ), 0.0, 1.0 ), 0.45454545454545453 ) ) );
 
-  // Rim light + fresnel. With a pointer on the page the rim faces the cursor instead: a bright
-  // lit side and a faint cool bounce on the far side, so the highlight drifts a little as the
-  // cursor moves. Only lean the fixed studio lighting toward the cursor (0.4): a full swing
-  // reads as fake.
   lightCos = dot( sdfDir, uLightDir );
   facing = clamp( lightCos, 0.0, 1.0 );
   rimCol = mix( vec3( 1.0, 1.0, 1.0 ), mix( vec3( 0.82, 0.9, 1.08 ), vec3( 1.2, 0.95, 0.78 ), smoothstep( 0.1, -0.5, nx ) ), ( down * 0.6 ) );
@@ -327,35 +271,27 @@ void main() {
   rimW = max( ( uDevicePx * 1.1 ), 1.0 );
   glass = ( glass + ( rimCol * vec3( ( ( ( smoothstep( ( rimW * 1.6 ), 0.0, abs( ( dist + ( rimW * 1.8 ) ) ) ) * mix( ( ( ( ( pow( right, 2.0 ) * exp( ( - pow( abs( ( local.y / 30.0 ) ), 2.0 ) ) ) ) * 0.9 ) + ( pow( down, 2.0 ) * 0.2 ) ) + ( pow( left, 2.0 ) * 0.55 ) ), ( ( pow( facing, 2.0 ) * 0.9 ) + ( pow( away, 2.0 ) * 0.55 ) ), lean ) ) * uRim ) + ( ( pow( clamp( ( 1.0 - normal.z ), 0.0, 1.0 ), 6.0 ) * mix( right, facing, lean ) ) * 0.02 ) ) ) ) );
 
-  // Caustic
   glass = ( glass + ( vec3( 1.0, 0.92, 0.86 ) * vec3( ( ( smoothstep( 0.72, 0.98, depth ) * down ) * uCaustic ) ) ) );
 
-  // Pointer light (LIGHT in engine.ts): white laid over the glass, strongest under the
-  // pointer and falling off evenly to nothing at its radius.
   glass = mix( glass, vec3( 1.0, 1.0, 1.0 ), ( uLight.w * max( ( 1.0 - ( length( ( ( p - uCenter ) - uLight.xy ) ) / max( uLight.z, 0.001 ) ) ), 0.0 ) ) );
 
-  // The edge of the lens, one pixel soft
   aa = max( fwidth( dist ), 0.0001 );
   mask = ( smoothstep( aa, ( - aa ), dist ) * uLensOn );
 
-  // Foreground layer on top (optionally hidden inside the clear lens)
   stFg = vec2( vUv.x, vUv.y );
   stFront = stFg;
   fgTexel = texture( uFront, stFront );
   fg = ( fgTexel * vec4( ( 1.0 - ( ( mask * ( 1.0 - uFrost ) ) * uFgHide ) ) ) );
 
-  // Glass drop shadow (tight + ambient), kept close to the glass and faded at the canvas border
   qNear = ( ( abs( ( local - vec2( 0.0, uShOff ) ) ) - uHalf ) + vec2( uRadius ) );
   qFar = ( ( abs( ( local - vec2( 0.0, ( uShOff * 1.6 ) ) ) ) - uHalf ) + vec2( uRadius ) );
   keep = pow( clamp( ( 1.0 - ( ( clamp( ( ( ( ( ( 1.0 - smoothstep( -6.0, uShSoft, ( ( length( max( qNear, 0.0 ) ) + min( max( qNear.x, qNear.y ), 0.0 ) ) - uRadius ) ) ) * uShOp ) + ( ( 1.0 - smoothstep( -10.0, ( uShSoft * 1.5 ), ( ( length( max( qFar, 0.0 ) ) + min( max( qFar.x, qFar.y ), 0.0 ) ) - uRadius ) ) ) * uShOp ) ) * ( ( smoothstep( -0.1, 0.9, ( local.y / uHalf.y ) ) * 0.92 ) + 0.08 ) ) * smoothstep( -4.0, 14.0, dist ) ), 0.0, 0.85 ) * smoothstep( 0.0, 14.0, min( min( px.x, px.y ), min( ( uSize.x - px.x ), ( uSize.y - px.y ) ) ) ) ) * uLensOn ) ), 0.0, 1.0 ), 0.45454545454545453 );
 
-  // Outside the lens the backdrop under its shadow, inside it the glass, and the foreground over both
   col = ( fg + ( mix( vec4( ( base.xyz * vec3( keep ) ), ( base.w + ( ( 1.0 - base.w ) * ( 1.0 - keep ) ) ) ), vec4( clamp( glass, vec3( 0.0 ), vec3( 1.0 ) ), 1.0 ), mask ) * vec4( ( 1.0 - fg.w ) ) ) );
   outColor = max( vec4( col.xyz, col.w ), 0.0 );
 }
 `
 
-/** The members of the shader's Lens block, as createUniforms() names them. */
 const UNIFORMS = ['uSize', 'uUnit', 'uCenter', 'uStretch', 'uHalf', 'uRadius', 'uBevel', 'uRefract', 'uShift', 'uMag', 'uDisp', 'uBlurC', 'uBlurE', 'uBlurShift', 'uSurface', 'uTopRefl', 'uFrostCenter', 'uFrostEdge', 'uFrost', 'uInner', 'uLightDir', 'uLightMix', 'uDevicePx', 'uRim', 'uCaustic', 'uLight', 'uLensOn', 'uFgHide', 'uShSoft', 'uShOff', 'uShOp'] as const
 
 function makeLayer() {
@@ -366,7 +302,6 @@ function makeLayer() {
 }
 
 function themeOf(el: HTMLElement): GlassThemeName {
-  // The nearest data-theme wins; otherwise a Tailwind/shadcn-style class="dark" on <html>.
   const scoped = el.closest('[data-theme]')?.getAttribute('data-theme')
   if (scoped) return scoped === 'dark' ? 'dark' : 'light'
   return document.documentElement.classList.contains('dark') ? 'dark' : 'light'
@@ -386,13 +321,10 @@ async function createRuntime() {
   const gl = context
   let glW = 0
   let glH = 0
-  /** Where each member of the Lens block starts, in floats, and the block as it is sent. */
   let at: Record<(typeof UNIFORMS)[number], number>
   let block = new Float32Array(0)
-  /** False between a lost context and its return: nothing is drawn. */
   let alive = false
 
-  /** The program, the quad and the state every draw shares. Again after a lost context comes back. */
   function setUp() {
     const compile = (type: number, src: string) => {
       const sh = gl.createShader(type)!
@@ -408,7 +340,6 @@ async function createRuntime() {
     gl.bindAttribLocation(program, 0, 'aPos')
     gl.bindAttribLocation(program, 1, 'aUv')
     gl.linkProgram(program)
-    // A shader's own status is asked for only when linking fails (as in engine.ts).
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
       if (gl.isContextLost()) return false
       for (const sh of [vs, fs]) if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) console.warn('[liquid-glass] control shader failed to compile', gl.getShaderInfoLog(sh))
@@ -430,10 +361,8 @@ async function createRuntime() {
     gl.bufferData(gl.UNIFORM_BUFFER, block.byteLength, gl.DYNAMIC_DRAW)
     gl.uniform1i(gl.getUniformLocation(program, 'uBack'), 0)
     gl.uniform1i(gl.getUniformLocation(program, 'uFront'), 1)
-    // The glass is opaque where it draws and the canvas is see-through elsewhere: nothing blends.
     gl.disable(gl.BLEND)
     gl.disable(gl.DEPTH_TEST)
-    // The layers are 2D canvases: top row at v = 1, colour already multiplied by alpha, untouched.
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true)
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true)
     gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE)
@@ -441,7 +370,6 @@ async function createRuntime() {
   }
   alive = setUp()
 
-  /** Uploads a layer into its texture (made on first use), the backdrop with its mipmaps for the blur. */
   function upload(tex: WebGLTexture | null, unit: number, layer: HTMLCanvasElement, mipmapped: boolean) {
     gl.activeTexture(gl.TEXTURE0 + unit)
     if (!tex) {
@@ -460,15 +388,11 @@ async function createRuntime() {
   const views = new Set<View>()
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
 
-  // The loop runs only while a control moves, a view is dirty or the cursor light changes;
-  // at rest it stops completely, and whatever can change a control wakes it.
   let raf = 0
   const wake = () => {
     if (!raf) raf = requestAnimationFrame(tick)
   }
 
-  // A lost context takes the program and every texture with it. When it comes back they are
-  // made again and every view is drawn again; until then the canvases keep their last picture.
   glCanvas.addEventListener('webglcontextlost', (e) => {
     e.preventDefault()
     alive = false
@@ -495,7 +419,6 @@ async function createRuntime() {
     }
     wake()
   })
-  // Theme switches anywhere re-render every view.
   const themeChanged = () => {
     views.forEach((v) => (v.dirty = true))
     wake()
@@ -505,7 +428,6 @@ async function createRuntime() {
     attributeFilter: ['data-theme'],
     subtree: true,
   })
-  // class="dark" is only watched on <html> (a subtree class watch would fire on every re-render).
   new MutationObserver(themeChanged).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
 
   function resizeLayers(v: View, spec: GlassViewSpec) {
@@ -524,8 +446,6 @@ async function createRuntime() {
     }
   }
 
-  // Cursor light, shared by every view. `mix` fades in on the first move and out when the
-  // pointer leaves the window, so touch-only or idle pages keep the original fixed lighting.
   const pointer = { x: 0, y: 0, active: false, moved: false, mix: 0 }
   window.addEventListener(
     'pointermove',
@@ -538,7 +458,6 @@ async function createRuntime() {
     },
     { passive: true },
   )
-  // Scrolling moves the controls under a still cursor.
   window.addEventListener(
     'scroll',
     () => {
@@ -552,15 +471,10 @@ async function createRuntime() {
     pointer.moved = true
     wake()
   })
-  // A control answers a press by writing to the refs its `step` reads, and tells no one:
-  // any press or release on the page starts the loop, which stops again if nothing moved.
   for (const type of ['pointerdown', 'pointerup', 'pointercancel', 'pointerout'] as const) {
     window.addEventListener(type, wake, { passive: true, capture: true })
   }
 
-  // Pointer light (LIGHT in engine.ts), as the kit's own engine does it: a held pointer (or
-  // Space / Enter on the focused control) lights the glass where the press landed, and the light
-  // stays at that point of the glass until it lets go. It follows nothing.
   const beam = { x: 0, y: 0, over: null as EventTarget | null, id: -1 }
   window.addEventListener(
     'pointermove',
@@ -614,12 +528,10 @@ async function createRuntime() {
     true,
   )
 
-  /** Works out and advances a view's pointer light. `changed`: it must be drawn again; `moving`: it still changes. */
   function pointerLight(v: View, spec: GlassViewSpec, dt: number, still: boolean) {
     const l = v.light
     const u = v.u.light
     if (!LIGHT.on && l.glow.x === 0 && u[3] === 0) return { changed: false, moving: false }
-    // (Only a held pointer that has not lit this glass yet can light it: no other frame measures it.)
     if (LIGHT.on && v.lensHx > 0 && beam.id !== -1 && !l.press) {
       const rect = v.canvas.getBoundingClientRect()
       const cx = rect.left + v.lensX * spec.unit
@@ -656,14 +568,11 @@ async function createRuntime() {
     return { changed, moving }
   }
 
-  /** Aims the cursor light. False when it lands where it already was: nothing to draw again. */
   function aimLight(v: View, spec: GlassViewSpec) {
     const rect = v.canvas.getBoundingClientRect()
     const dx = pointer.x - (rect.left + v.lensX * spec.unit)
     const dy = pointer.y - (rect.top + v.lensY * spec.unit)
     const d = Math.hypot(dx, dy)
-    // The light turns in half-degree steps (one step is less than a level of rim light on an
-    // 8-bit screen): a cursor moving far from a control leaves it as it is.
     const aim = d > 0.5 ? Math.round(Math.atan2(dy, dx) * (360 / Math.PI)) : v.aim
     const mix = spec.cursorLight ? pointer.mix : 0
     const same = mix === v.u.lightMix && (mix === 0 || aim === v.aim)
@@ -678,9 +587,6 @@ async function createRuntime() {
 
   function present(v: View) {
     if (!alive || !v.bgTex || !v.fgTex) return
-    // The shared GL canvas only grows, and each view is drawn into its top-left corner. Sizing
-    // it to every view in turn gave it a new drawing buffer for each control on each frame: the
-    // costliest call of a page with several controls.
     if (glW < v.devW || glH < v.devH) {
       glW = glCanvas.width = Math.max(glW, v.devW)
       glH = glCanvas.height = Math.max(glH, v.devH)
@@ -779,7 +685,6 @@ async function createRuntime() {
     u.shift[1] = 0
     setVec3(u.frostCenter, lens.frostCenter ?? tokens.frostCenter)
     setVec3(u.frostEdge, lens.frostEdge ?? tokens.frostEdge)
-    // What the glass sits on (a card, the page) comes from CSS so nested glass matches it.
     if (refresh || !v.surface) v.surface = getComputedStyle(v.canvas).getPropertyValue('--glass-surface').trim() || tokens.surface
     setVec3(u.surface, v.surface.startsWith('#') ? v.surface : tokens.surface)
     u.lensOn = lens.visible === false ? 0 : 1
@@ -817,10 +722,8 @@ async function createRuntime() {
         const refresh = v.dirty
         v.dirty = false
         render(v, refresh)
-        // A naive view asks for another frame always.
         if (spec.alwaysRender) running = true
       } else if (relight && v.devW > 0) {
-        // Only the light moved: re-shade with the existing layers, no redraw or upload.
         const spec = v.spec()
         if ((spec.cursorLight && aimLight(v, spec)) || lit.changed) present(v)
       } else if (lit.changed && v.devW > 0) {
@@ -881,7 +784,6 @@ async function createRuntime() {
 
 let runtime: ReturnType<typeof createRuntime> | null = null
 
-/** Lazily creates the shared renderer (client only). */
 export function getGlassRuntime() {
   runtime ??= createRuntime()
   return runtime

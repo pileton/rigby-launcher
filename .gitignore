@@ -9,7 +9,6 @@ build/
 *.AppImage
 packaging/appimage-build/
 
-# build artifacts
 *.tar.gz
 *.pkg.tar.zst
 pkg/

@@ -1,11 +1,9 @@
 @layer theme, base, components, utilities;
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities);
-@source "./**/*.{ts,tsx}";
+@source ".*.{ts,tsx}";
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Tailwind's preflight is not loaded: reset native form chrome inside glass hosts so
-   inputs and buttons keep the glass look instead of the browser's theme controls. */
 [data-glass-host],
 [data-glass-popup] { -webkit-appearance: none; appearance: none; }
 :where([data-glass-host] button, button[data-glass-host], [data-glass-popup] button) {
@@ -37,7 +35,6 @@
 [data-glass-host] input::placeholder,
 [data-glass-popup] input::placeholder { color: currentColor; opacity: 0.5; }
 
-/* Every glass control is clear in every theme: no fill, no color, no outline. */
 [data-glass-host],
 [data-glass-anchor] {
   background: transparent !important;
@@ -46,7 +43,6 @@
   box-shadow: none !important;
 }
 
-/* Fits the kit into the launcher's own measurements without touching its internals. */
 .lg-version { width: 152px !important; }
 .lg-theme { width: 132px !important; }
 .lg-slider { display: flex; flex: 1; max-width: 260px; min-width: 0; }
@@ -55,8 +51,6 @@
 .glass-theme-open .lg-switch { opacity: 0; }
 #rigby-glass-root { display: contents; }
 
-/* Form controls do not inherit the page font by default once Tailwind's preflight is
-   left out; without this the glass buttons fall back to the browser's own UI font. */
 [data-glass-host],
 [data-glass-popup] { font-family: inherit !important; }
 
@@ -68,8 +62,6 @@
   border: 0 !important;
   font-size: 16px !important;
   font-weight: 600 !important;
-  /* The glass picks the dark page's "light" tone (white tint, clear body), whose fallback
-     text colour is near-black; the launcher's own text colour is the readable one. */
   color: var(--text) !important;
 }
 .lg-primary svg { width: 22px; height: 22px; }
@@ -85,13 +77,10 @@
 }
 .lg-mods svg { width: 20px; height: 20px; }
 
-/* Match the old launcher's dropdown type instead of the kit's larger defaults. */
 .lg-version button,
 .lg-theme button { font-size: 14px !important; font-weight: 500 !important; color: var(--text) !important; }
 [data-glass-popup] [role="option"] { font-size: 13px !important; font-weight: 500 !important; }
 
-/* Popover content carries the UA popover border (3px) when Tailwind preflight is
-   omitted; it reads as a white outline around the select list. */
 [data-glass-popup] { border: 0 !important; }
 [data-glass-popup][data-glass-off] {
   background: transparent !important;
@@ -100,8 +89,6 @@
 }
 [data-glass-popup] [data-glass-card-shadow] { box-shadow: none !important; }
 
-/* Keep the list short enough to open below the trigger in the launcher's default
-   900x620 window, and hide its scrollbar (the kit shows it as a stray line). */
 [data-glass-popup] [role="listbox"] {
   max-height: min(18rem, 35vh) !important;
   scrollbar-width: none;
@@ -112,8 +99,6 @@
   height: 0;
 }
 
-/* The library's switch host is a plain <button>; without Tailwind's preflight the
-   browser draws its own border and grey fill around the WebGL track. */
 .lg-switch button {
   -webkit-appearance: none;
   appearance: none;
@@ -122,7 +107,6 @@
   padding: 0;
 }
 
-/* One glass card for the whole changelog; the list scrolls inside it. */
 .lg-changelog-card {
   width: min(460px, calc(100vw - 48px));
   max-height: 74vh;
@@ -148,13 +132,9 @@
 }
 .lg-changelog-list::-webkit-scrollbar { width: 0; height: 0; }
 
-/* Game folder button: GlassButton replaces the plain folder button. */
 .glass-ui #game-dir-open { display: none !important; }
 .lg-icon-btn { color: var(--text) !important; padding-left: 0 !important; padding-right: 0 !important; }
 
-/* The originals stay in the page as the source of truth; they are hidden only once
-   the React controls have mounted, so a missing bundle leaves the plain UI usable. */
-/* Account dropdown: liquid glass trigger + menu, styled to sit in the title bar. */
 .glass-ui #acct-pill, .glass-ui #acct-drop { display: none !important; }
 #lg-acct { display: flex; align-items: center; }
 .lg-acct-trigger {

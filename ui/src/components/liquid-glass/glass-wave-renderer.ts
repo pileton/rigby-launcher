@@ -18,26 +18,6 @@
 // DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-/* Distortion waves — the WebGL2 renderer. The SwiftUI library's three shaders
-   (waveLens, waveBlurMask, waveBand in DistortionWaveShaders.metal) become one
-   pass here: each pixel works out the field once, samples the screen through
-   the lens with its progressive blur, and lays the colour on top. The dots are
-   a second, tiny pass.
-
-   The screen's blurred copies are made only when it changes — downsampled and
-   blurred on the GPU, into textures kept from frame to frame — so most frames
-   are a single draw over the canvas.
-
-   Two ways to use it:
-
-   - Opaque (the default): the canvas is the whole picture, as the phone
-     preview on libraries.dev draws it.
-   - Over a page (`alpha: true`): the canvas lies over live DOM and only
-     covers the pixels the wave is changing — where the lens moves or blurs
-     them, and where the revealed screen shows. Everywhere else it stays
-     clear, so the page underneath is the real thing, sharp and interactive,
-     and the colour is laid straight over it. */
-
 import { COVER_ZONE, LUMPS, oklab, type Front, type WaveStyle } from './glass-wave-model'
 
 const VERT = `#version 300 es
@@ -48,7 +28,6 @@ void main() {
   gl_Position = vec4(aPos, 0.0, 1.0);
 }`
 
-/* Separable gaussian, one axis per pass; the input is already downsampled. */
 const BLUR_FRAG = `#version 300 es
 precision highp float;
 in vec2 vUv;
@@ -69,7 +48,6 @@ void main() {
   outColor = acc / wsum;
 }`
 
-/* Plain copy, for the downsample (bilinear from a mipmapped source). */
 const COPY_FRAG = `#version 300 es
 precision highp float;
 in vec2 vUv;
@@ -161,13 +139,6 @@ Field fieldAt(vec2 p) {
   return o;
 }
 
-/* The progressive blur, as the stacked blurred copies: near over sharp, far
-   over that, each taking over where the last ends.
-
-   Every read names its level. These calls sit inside branches that differ
-   from one pixel to the next, where the derivatives a plain texture() picks
-   its mip level from are undefined: along each branch's boundary it would
-   read a far smaller level, and draw the boundary as a thin dotted line. */
 vec3 side(sampler2D a, sampler2D b, sampler2D c, vec2 s, float tn, float tf) {
   vec2 uv = clamp(s, vec2(0.5), uSize - 0.5) / uSize;
   vec3 col = textureLod(a, uv, 0.0).rgb;
@@ -204,8 +175,6 @@ float continuousRectSDF(vec2 p, vec2 halfSize, float radius) {
   return (norm - 1.0) * a / max(length(gg), 1e-3);
 }
 
-/* The area's edge: the continuous corners of an iOS screen, or the circular
-   ones CSS draws. */
 float edgeSDF(vec2 p, vec2 halfSize, float radius) {
   if (uRound == 0) return continuousRectSDF(p, halfSize, radius);
   float r = min(radius, min(halfSize.x, halfSize.y));
@@ -280,7 +249,6 @@ void main() {
   float energy = uF[6], gravity = uF[10];
   float held = heldAt(p);
 
-  // ─── The two screens, through the swell (waveLens) ───
   vec2 s = p;
   vec2 split = vec2(0.0);
   if (uLens == 1) {
@@ -292,7 +260,6 @@ void main() {
     s = p - swollen + inward * gravity * exp(-r / 900.0) * held;
     split = (swollen - inward * gravity * exp(-r / 240.0) * held) * uAberration;
   }
-  // The progressive blur, read where the pixel is (waveBlurMask).
   float bu = w.d / (w.d > 0.0 ? uBlurAhead : uBlurBehind);
   float radius = energy * uBlur * exp(-bu * bu) * held;
   float tn = clamp(radius / max(uNear, 1e-3), 0.0, 1.0);
@@ -304,17 +271,10 @@ void main() {
   if (uContent == 1 && uF[17] > 0.5) cover = smoothstep(-coverZone, coverZone, w.d);
   if (uContent == 0) cover = 0.0;
 
-  // How much of this pixel the canvas owns. All of it when opaque; over a
-  // page, only what the wave changes: where the lens moves, splits or blurs
-  // the screen, and where the revealed screen has taken over from the
-  // content the page is still showing. Each reaches 1 well before its
-  // effect can be seen, so the hand-over to the page has no seam.
   float own = uFloor;
   if (own < 1.0) {
     float moved = max(smoothstep(0.03, 0.4, length(s - p)), smoothstep(0.03, 0.4, length(split)));
     own = max(own, max(moved, smoothstep(0.0, 0.6, radius)));
-    // (Ours, for a whole page: behind the front the page itself is the revealed screen already, so
-    // the canvas lets go of it uRelease points behind the front. 0: it keeps all of it, as the package does.)
     float kept = uRelease > 0.0 ? smoothstep(-uRelease - 40.0, -uRelease, w.d) : 1.0;
     if (uSame == 0 && uContent == 1) own = max(own, (1.0 - smoothstep(0.9, 1.0, cover)) * kept);
   }
@@ -330,7 +290,6 @@ void main() {
     }
   }
 
-  // ─── The colour (waveBand) ───
   float d = w.d, time = uF[5], glow = uF[11], rim = uF[13];
   vec2 c = p - uSize * 0.5;
   float inset = max(-edgeSDF(c, uSize * 0.5, uCorner), 0.0);
@@ -388,20 +347,16 @@ void main() {
   lab = mix(lab, uAhead, 0.5 * exp(-pow(abs((d - 30.0) / 50.0), 2.0)));
   lab = mix(lab, uBehind, 0.5 * exp(-pow(abs((d + 84.0) / 72.0), 2.0)));
   lab.yz *= 1.22;
-  // the near-white core just behind the front: a glow on a dark screen, a milky ring on a light one
   lab = mix(lab, vec3(0.99, 0.0, 0.0), 0.7 * (1.0 - uLight) * exp(-pow(abs((d + 8.0) / 26.0), 2.0)));
   vec3 rimLab = paletteAt(aroundA / (2.0 * PI) + time * (0.12 + 0.25 * uPulse) + inset * 0.0012);
   rimLab.yz *= 1.1;
   lab = mix(lab, rimLab, rimA / (rimA + bandA + 1e-4));
   vec3 rgb = oklabToSRGB(lab);
   if (hairA > 0.0) {
-    // the edge line leans to white on a dark surface, to near-black on a light one
     vec3 hair = mix(oklabToSRGB(rimLab), mix(vec3(1.0), vec3(0.05), uLight), uHairWhite * (0.5 + 0.5 * shimmer));
     rgb = (rgb * a * (1.0 - hairA) + hair * hairA) / total;
   }
   float noise = dither(gl_FragCoord.xy) * 2.0 / 255.0;
-  // The colour over the screens, as the band view over the transition —
-  // premultiplied, so it lies as well over the page where the canvas is clear.
   float over = clamp(total + noise, 0.0, 1.0);
   outColor = vec4(col * own * (1.0 - over) + clamp(rgb + noise, 0.0, 1.0) * over, 1.0 - (1.0 - own) * (1.0 - over));
 }`
@@ -417,7 +372,6 @@ void main() {
   gl_PointSize = uPoint;
   vA = aDot.z;
 }`
-/* aDot.z packs opacity (fraction) and size in pt (integer part / 10). */
 const DOT_FRAG = `#version 300 es
 precision highp float;
 in float vA;
@@ -431,7 +385,6 @@ void main() {
   float r = length(gl_PointCoord - 0.5) * uPoint;
   float edge = size * uScale * 0.5;
   float cov = clamp(edge - r + 0.5, 0.0, 1.0);
-  // white particles on a dark surface, near-black on a light one
   outColor = vec4(mix(vec3(1.0), vec3(0.05), uLight) * a * cov, a * cov);
 }`
 
@@ -468,7 +421,6 @@ interface Target {
   h: number
 }
 
-/** One screen: sharp, and its near and far blurred copies. */
 interface Screen {
   sharp: WebGLTexture
   near: Target | null
@@ -477,7 +429,6 @@ interface Screen {
   h: number
 }
 
-/** The samplers of the two screens: sharp, near blur and far blur of each. */
 const SCREEN_UNIFORMS = ['uC0', 'uC1', 'uC2', 'uR0', 'uR1', 'uR2']
 
 export interface DotBuffer {
@@ -486,41 +437,22 @@ export interface DotBuffer {
 }
 
 export interface RendererOptions {
-  /** Draw over a page: the canvas stays clear wherever the wave leaves the
-      pixels alone, so the DOM underneath shows through. Default false. */
   alpha?: boolean
 }
 
-/** Which of the two screens a picture is for. */
 export type ScreenSlot = 'content' | 'revealed'
 
 export interface FrameOptions {
-  /** The least share of every pixel the canvas owns, 0–1. At 1 the canvas is
-      the whole picture; at 0 it covers only what the wave changes. Defaults
-      to 1 for an opaque renderer and 0 for one over a page. */
   floor?: number
-  /** Scales the lens and the blur, 0–1 — to ease them in when a screen
-      arrives after the wave has started. Default 1. */
   gain?: number
-  /** Circular corners, as CSS draws them, rather than an iOS screen's
-      continuous ones. Default false. */
   round?: boolean
-  /** One screen on both sides of the wave, whatever was given for the
-      revealed one. Default false. */
   same?: boolean
-  /** Drawn on a light surface: the edge line and the particles near-black
-      rather than white, and no near-white core behind the front. Pair it with
-      `lightStyle`. Default false. */
   light?: boolean
-  /** Ours: how far behind the front the canvas lets go of the revealed screen, in points (the
-      page under it is that screen already). Default 0: it keeps all of it. */
   release?: number
 }
 
-/** Near copy's blur radius, pt, as the SwiftUI stage's. */
 const NEAR = 7
 
-/** A picture's size in its own pixels. */
 function pixelSize(source: TexImageSource): { w: number; h: number } {
   const s = source as unknown as Record<string, number>
   return {
@@ -541,7 +473,6 @@ export class WaveRenderer {
   private blank: WebGLTexture | null = null
   private sizePt = { w: 1, h: 1 }
   private farBlur = -1
-  /* Reused every frame, so a wave allocates nothing as it plays. */
   private field = new Float32Array(19)
   private dotsSize = 0
   private pal = new Float32Array(27)
@@ -581,18 +512,14 @@ export class WaveRenderer {
     this.dots = gl.createBuffer()!
   }
 
-  /** True once the browser has taken the context away; make a new renderer
-      on the canvas when `webglcontextrestored` fires. */
   get lost(): boolean {
     return !this.ok || this.gl.isContextLost()
   }
 
-  /** The largest picture a screen can hold, per side, in pixels. */
   get maxTextureSize(): number {
     return this.ok ? (this.gl.getParameter(this.gl.MAX_TEXTURE_SIZE) as number) : 0
   }
 
-  /** Whether a screen has been given for this slot. */
   has(which: ScreenSlot): boolean {
     return !!this.screens[which]
   }
@@ -636,9 +563,6 @@ export class WaveRenderer {
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
   }
 
-  /** A blurred copy of `sharp` into `into` (made, or remade at a new size):
-      downsampled so the kernel stays short, then blurred along x and y.
-      `sigmaPt` is the blur radius in points. */
   private blurred(sharp: WebGLTexture, w: number, h: number, sigmaPt: number, into: Target | null): Target {
     const gl = this.gl
     const pxPerPt = w / this.sizePt.w
@@ -676,7 +600,6 @@ export class WaveRenderer {
     return small
   }
 
-  /** A scratch target per size, kept for the next blur. */
   private scratches = new Map<string, Target>()
   private scratch(w: number, h: number) {
     const key = `${w}x${h}`
@@ -688,13 +611,6 @@ export class WaveRenderer {
     return t
   }
 
-  /** A screen — any picture WebGL can read, drawn at the backing resolution —
-      with its blurred copies. `widthPt` × `heightPt` is the wave's area.
-
-      With only the content given, both sides of the wave show it, as both
-      sides of the app's wave show the same morphing view; give the revealed
-      screen too and the wave carries one into the other. Called again while
-      a screen changes: the textures are refilled in place. */
   setScreen(source: TexImageSource, widthPt: number, heightPt: number, blurPt: number, which: ScreenSlot = 'content') {
     if (!this.ok) return
     const gl = this.gl
@@ -720,15 +636,11 @@ export class WaveRenderer {
     this.farBlur = blurPt
   }
 
-  /** The wave's area in points, where no screen has said it: a renderer
-      over a page can draw the colour alone. */
   setSize(widthPt: number, heightPt: number) {
     this.sizePt.w = Math.max(widthPt, 1)
     this.sizePt.h = Math.max(heightPt, 1)
   }
 
-  /** Lets a screen go: the revealed one, to go back to one screen on both
-      sides, or the content, to draw the colour alone. */
   clearScreen(which: ScreenSlot) {
     if (!this.ok) return
     this.dropScreen(this.screens[which])
@@ -742,10 +654,6 @@ export class WaveRenderer {
     this.drop(s.far)
   }
 
-  /** Writes `source` over part of a screen, its top left corner at pixel
-      (x, y): a part of the element that changes while the wave is out, such
-      as a canvas animating under it. Call `reblur` once the frame's patches
-      are in, so the blurred copies carry them too. */
   patchScreen(which: ScreenSlot, source: TexImageSource, x: number, y: number) {
     if (!this.ok) return
     const s = this.screens[which]
@@ -759,7 +667,6 @@ export class WaveRenderer {
     gl.generateMipmap(gl.TEXTURE_2D)
   }
 
-  /** Remakes a screen's blurred copies from its sharp one, after patches. */
   reblur(which: ScreenSlot) {
     if (!this.ok) return
     const s = this.screens[which]
@@ -768,7 +675,6 @@ export class WaveRenderer {
     s.far = this.blurred(s.sharp, s.w, s.h, Math.max(this.farBlur, NEAR), s.far)
   }
 
-  /** Remake the far copies when the style's blur radius moves. */
   setBlur(blurPt: number) {
     if (!this.ok || blurPt === this.farBlur) return
     this.farBlur = blurPt
@@ -777,7 +683,6 @@ export class WaveRenderer {
     }
   }
 
-  /** Empties the canvas: over a page, the page alone shows. */
   clear() {
     if (!this.ok) return
     const gl = this.gl
@@ -787,7 +692,6 @@ export class WaveRenderer {
     gl.clear(gl.COLOR_BUFFER_BIT)
   }
 
-  /** A single clear texel, bound where a screen is missing. */
   private blankTexture(): WebGLTexture {
     if (!this.blank) {
       const gl = this.gl
@@ -800,11 +704,6 @@ export class WaveRenderer {
     return this.blank
   }
 
-  /** One frame. `front` null draws the content at rest — or, over a page,
-      nothing: the page is the picture.
-
-      Without a content screen an opaque renderer has nothing to draw; one
-      over a page draws the colour, the rim and the dots alone. */
   render(front: Front | null, style: WaveStyle, lumps: Float32Array, dots: DotBuffer | null, options: FrameOptions = {}) {
     if (!this.ok) return
     const content = this.screens.content
@@ -913,10 +812,8 @@ export class WaveRenderer {
       const scale = pw / this.sizePt.w
       gl.uniform1f(d.loc('uScale'), scale)
       gl.uniform1f(d.loc('uLight'), options.light ? 1 : 0)
-      // Big enough for the largest dot, with a pixel to spare for its edge.
       gl.uniform1f(d.loc('uPoint'), Math.ceil((style.particleSize + 1) * scale) + 2)
       gl.bindBuffer(gl.ARRAY_BUFFER, this.dots)
-      // Sized once for every dot, then refilled in place.
       if (this.dotsSize < dots.data.length) {
         gl.bufferData(gl.ARRAY_BUFFER, dots.data.byteLength, gl.DYNAMIC_DRAW)
         this.dotsSize = dots.data.length
@@ -929,10 +826,6 @@ export class WaveRenderer {
     }
   }
 
-  /** Draws a frame nobody sees. A driver puts off the last of the work on a
-      program until it first draws with it, and that would otherwise land in
-      the first frame of the first wave. Call it with the screens in, at
-      rest: the canvas is left clear. */
   prime(front: Front, style: WaveStyle, lumps: Float32Array, dots: DotBuffer | null, options: FrameOptions = {}) {
     if (!this.ok) return
     const gl = this.gl
@@ -943,9 +836,6 @@ export class WaveRenderer {
     this.clear()
   }
 
-  /* Frees the textures and programs, but keeps the context: React's strict
-     mode mounts the same canvas again straight after, and a lost context
-     would not come back. The canvas going away frees it. */
   dispose() {
     if (!this.ok) return
     const gl = this.gl

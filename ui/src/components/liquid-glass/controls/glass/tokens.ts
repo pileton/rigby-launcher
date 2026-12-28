@@ -1,8 +1,6 @@
-// Theme colors shared by every canvas glass control; light/dark match the hero slider.
 export type GlassThemeName = 'light' | 'dark'
 
 export type GlassTokens = {
-  /** Page color the glass refracts where nothing is drawn beneath it. */
   surface: string
   track: string
   accent: string

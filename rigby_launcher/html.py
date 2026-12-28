@@ -1179,8 +1179,6 @@ const THEME_COLORS = {
 };
 
 const container = document.getElementById('waves');
-// Keep the wave frame readable so the glass controls can refract it instead of falling back to the page colour.
-// Render the wave at 65% resolution and 30 fps: same look, much less CPU/GPU work.
 const WAVE_DPR = Math.min(window.devicePixelRatio || 1, 1) * 0.55;
 const renderer = new Renderer({ alpha: true, premultipliedAlpha: true, webgl2: false, preserveDrawingBuffer: true, antialias: false, depth: false, stencil: false, dpr: WAVE_DPR });
 const gl = renderer.gl;
@@ -1428,7 +1426,6 @@ function toggleSettings() {
   $('gear-btn').classList.toggle('active', settingsOpen);
   if (settingsOpen) { $('settings-area').scrollTop = 0; refreshStatus(); checkLauncherUpdate(); }
   window.dispatchEvent(new Event('rigby-theme'));
-  // The settings panel slides open or shut for 0.3 s: refresh the glass again once it rests.
   setTimeout(function() { window.dispatchEvent(new Event('rigby-theme')); }, 360);
 }
 
@@ -1637,8 +1634,6 @@ async function startEpicLogin(done) {
         finishEpicLogin(false);
       }
     });
-    // Start watching for the browser approval right away - the activation page
-    // was already opened automatically, so the user may never click "Open Page".
     pollEpicLogin();
   } catch(e) {
     showDialog({ title: 'Epic Sign-In Failed', desc: 'Could not reach the launcher service.', yes: 'OK', variant: 'danger' });
@@ -1767,7 +1762,6 @@ function finishFirstPlay(ok) {
 function askFirstPlaySignIn() {
   return new Promise(function(resolve) {
     firstPlayResolve = resolve;
-    // itch.io is only offered on itch builds; the Epic build is Epic-only.
     const itchBuild = state && state.selected_is_epic_build === false;
     const desc = itchBuild
       ? [
@@ -2394,7 +2388,6 @@ async function loadMods() {
     const r = await fetch('/api/mods');
     const d = await r.json();
     modsCache = d;
-    // Default to the selected game build (19.1s); the user can switch to all versions.
     if (modsState.version === null) {
       const cur = d.current_version || '';
       modsState.version = (d.versions || []).includes(cur) ? cur : '';

@@ -2,11 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react'
 
-/** Per-component theme override; omit it to follow the page (data-theme="dark" or class="dark"). */
 export type Theme = 'light' | 'dark'
 
-// Mirrors a prop into local state so a component stays interactive on the
-// canvas without a handler, yet still follows the prop when it changes.
 export function useSyncedState<T>(value: T, onChange?: (value: T) => void) {
   const [state, setState] = useState(value)
   useEffect(() => setState(value), [value])
@@ -20,7 +17,6 @@ export function useSyncedState<T>(value: T, onChange?: (value: T) => void) {
 export const focusRing =
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3291FF]'
 
-// Tracks an element's border-box size (0 × 0 until mounted).
 export function useElementSize<T extends HTMLElement>() {
   const ref = useRef<T>(null)
   const [size, setSize] = useState({ width: 0, height: 0 })

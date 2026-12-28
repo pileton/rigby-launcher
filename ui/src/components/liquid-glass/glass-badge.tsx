@@ -1,18 +1,5 @@
 'use client'
 
-// GlassBadge — a small tinted glass drop with text flowing through it ("New ▪ New ▪ …").
-// The text is drawn beneath the glass, so the rim bends the letters as they pass; what
-// sits behind the badge (a card corner) shows through, softly blurred.
-//
-//   <div className="relative">
-//     <Card />
-//     <GlassBadge className="absolute -top-2 -right-2">New</GlassBadge>
-//   </div>
-//
-// Colour: the badge's own CSS background (default blue) and text colour. Hovering the
-// badge's positioned parent speeds the flow up. Reduced motion: still, centred text.
-// Without WebGL2 a CSS marquee runs instead. COPY VERBATIM. MIT.
-
 import { useEffect, useRef } from 'react'
 
 import { drawAround, drawDom } from './dom-snapshot'
@@ -21,11 +8,8 @@ import { getGlassEngine, rgbCss, surfaceColorOf, type GlassView, type Rgb } from
 
 export type GlassBadgeProps = {
   children: string
-  /** Separator colour (CSS). Default: the text colour. */
   dotColor?: string
-  /** Loops per second at rest. */
   speed?: number
-  /** Opacity of the tint over the backdrop (0–1). */
   tint?: number
   className?: string
 }
@@ -118,7 +102,6 @@ export function GlassBadge({ children, dotColor, speed = 0.4, tint = 0.82, class
             paint: (back) => {
               const dpr = back.getTransform().a
               back.translate(padX, padTop)
-              // What sits behind the badge, painted at a quarter resolution: a cheap blur.
               const now = performance.now()
               const W = back.canvas.width
               const H = back.canvas.height
@@ -183,8 +166,6 @@ export function GlassBadge({ children, dotColor, speed = 0.4, tint = 0.82, class
           },
           cursorLight: true,
           pointerLight: true,
-          // What the rim of a clear badge mirrors: the page around it. A badge in its own
-          // colour (`tint` above a clear button's 0.6) mirrors nothing.
           reflection:
             tint > 0.6
               ? undefined
@@ -254,7 +235,6 @@ export function GlassBadge({ children, dotColor, speed = 0.4, tint = 0.82, class
         style={{ position: 'absolute', maxWidth: 'none', pointerEvents: 'none', width: 0, height: 0 }}
       />
       <span className="sr-only">{children}</span>
-      {/* CSS fallback until the glass draws (and without WebGL2). */}
       <span
         aria-hidden
         data-glass-fallback=""

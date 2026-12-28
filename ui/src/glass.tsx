@@ -1,10 +1,3 @@
-// Rigby Launcher's liquid-glass controls.
-//
-// The launcher's page is still plain HTML + classic JS. This bundle mounts the real
-// Liquid Glass UI components (copied verbatim under ./components/liquid-glass) into
-// small placeholder elements, and keeps the launcher's own hidden controls as the
-// source of truth so every existing handler keeps working.
-
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { createRoot } from 'react-dom/client'
@@ -69,7 +62,6 @@ function Icon({ name }: { name: IconName }) {
   )
 }
 
-/** Re-run a callback whenever the launcher dispatches its settings/version sync. */
 function useRigbySync(callback: () => void) {
   const latest = useRef(callback)
   latest.current = callback
@@ -81,8 +73,6 @@ function useRigbySync(callback: () => void) {
 }
 
 const CLEAR_GLASS = {
-  // Clear, colorless liquid glass: the page bends and softens through it in every theme.
-  // No fill, tint, rim line, outline, warm caustic or shadow.
   tintColor: '#ffffff',
   borderAlpha: 0,
   outlineAlpha: 0,
@@ -93,8 +83,6 @@ const CLEAR_GLASS = {
   mirror: 0,
   dark: { borderAlpha: 0, outlineAlpha: 0, tint: 0, tintColor: '#ffffff' },
 }
-
-/* ------------------------------------------------------------------ primary */
 
 function PrimaryAction() {
   const [mode, setMode] = useState<'download' | 'play' | 'cancel'>('download')
@@ -154,8 +142,6 @@ function ModsAction() {
   )
 }
 
-/* ------------------------------------------------------------------ switches */
-
 const SWITCH_IDS = [
   'set-auto-update',
   'set-auto-launch',
@@ -191,8 +177,6 @@ function BoundSwitch({ id }: { id: string }) {
 
   return <Switch checked={checked} onChange={toggle} label="" size="md" color="#33C759" />
 }
-
-/* -------------------------------------------------------------------- slider */
 
 function DelaySlider() {
   const seconds = () => {
@@ -235,8 +219,6 @@ function DelaySlider() {
   )
 }
 
-/* ------------------------------------------------------------------- icons */
-
 function FolderIcon() {
   return (
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -244,8 +226,6 @@ function FolderIcon() {
     </svg>
   )
 }
-
-/* ------------------------------------------------------------------ selects */
 
 type VersionInfo = { versions: string[]; selected: string | null; supported: string }
 
@@ -261,8 +241,6 @@ function VersionSelect() {
         selected: data.selected || null,
         supported: data.supported || '19.1s',
       }
-      // The launcher syncs every couple of seconds; a new object every time would
-      // re-render the select and close its open list.
       setInfo((current) =>
         current.selected === next.selected &&
         current.supported === next.supported &&
@@ -271,7 +249,6 @@ function VersionSelect() {
           : next,
       )
     } catch (error) {
-      /* the launcher's own fallback dropdown is still there if this fails */
     }
   }
 
@@ -343,8 +320,6 @@ function ThemeSelect() {
   )
 }
 
-/* ------------------------------------------------------------------ accounts */
-
 type ItchAccount = { id: string; username?: string; avatar_url?: string; active?: boolean }
 type EpicAccount = { logged_in: boolean; name?: string; avatar_url?: string }
 type AccountsInfo = { accounts: ItchAccount[]; epic: EpicAccount }
@@ -411,7 +386,6 @@ function AccountMenu() {
       sig.current = nextSig
       setInfo(next)
     } catch (error) {
-      /* the old account pill stays if this fails */
     }
   }
 
@@ -519,8 +493,6 @@ function AccountMenu() {
   )
 }
 
-/* -------------------------------------------------------------------- cards */
-
 type ChangelogEntry = { version: string; date?: string; items?: string[] }
 
 function ChangelogCard() {
@@ -532,7 +504,6 @@ function ChangelogCard() {
       const data = await response.json()
       if (Array.isArray(data.entries)) setEntries(data.entries)
     } catch (error) {
-      /* fallback changelog stays if this fails */
     }
   }
 
@@ -580,8 +551,6 @@ function ChangelogCard() {
     </GlassCard>
   )
 }
-
-/* --------------------------------------------------------------------- root */
 
 function portal(id: string, node: ReactNode) {
   const target = $(id)

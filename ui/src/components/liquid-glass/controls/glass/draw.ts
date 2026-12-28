@@ -1,5 +1,3 @@
-// Canvas2D helpers for the layers beneath the glass. Coordinates are CSS px.
-
 export function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   const rr = Math.max(0, Math.min(r, w / 2, h / 2))
   ctx.beginPath()
@@ -7,13 +5,11 @@ export function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w
 }
 
 let cachedFont = ''
-/** The page's font stack, so canvas labels match the DOM. */
 export function fontFamily() {
   if (!cachedFont && typeof document !== 'undefined') cachedFont = getComputedStyle(document.body).fontFamily
   return cachedFont || 'system-ui, sans-serif'
 }
 
-/** Slider-style track: flat inactive pill plus a flat accent fill ending at `fillEnd`. */
 export function drawTrack(
   ctx: CanvasRenderingContext2D,
   o: {
@@ -60,7 +56,6 @@ export function drawLabel(
 
 const pathCache = new Map<string, Path2D>()
 
-/** Strokes one of the Icon set's 24 × 24 glyphs centered at (cx, cy). */
 export function drawIcon(
   ctx: CanvasRenderingContext2D,
   shape: { paths: string[]; circles?: [number, number, number][] },
@@ -93,7 +88,6 @@ export function drawIcon(
   ctx.restore()
 }
 
-/** Scales the slider's spatial optics (designed for a 120-unit lens) to another lens height. */
 export function scaleOptics<T extends { refraction: number; restRefraction: number; bevelWidth: number; shadowSoftness: number; shadowOffset: number }>(
   o: T,
   k: number,

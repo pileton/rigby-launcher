@@ -1,34 +1,5 @@
 'use client'
 
-// GlassDateReel — a date and time picker of wheels that turn through one band across them.
-//
-//        Sep   24   2026    8   55   AM
-//      ( Oct   25   2027    9   00   PM )      ← the band: one quiet fill across every reel
-//        Nov   26   2028   10   05
-//
-//   <GlassDateReel aria-label="Send at" defaultValue="2026-12-10T09:00" />
-//   <GlassDateReel mode="date" min="2026-01-01" max="2027-12-31" />
-//   <GlassDateReel mode="time" minuteStep={5} hourCycle={24} />
-//
-// Every reel is a segment of UI SDK's Date Input (Time Input with `mode="time"`): the segment's
-// own input lies over its reel, so the keyboard, typing, the form, the Field it is in and the ARIA
-// (a group of spinbuttons) are UI SDK's, and the reels are drawn over them. The value is UI SDK's:
-// an ISO string ("2026-12-10T09:00", "2026-12-10" or "09:00"), and `onValueChange` runs once a reel
-// has come to rest. Flick a reel and it glides on and lands on an entry; drag it past its first or
-// last entry and it stretches and comes back; a tap above or below the band turns that entry in;
-// the wheel turns it too. The month, the day, the hour and the minute go round; the year and AM/PM
-// end. Needs @ui-sdk/core and @ui-sdk/react. COPY VERBATIM. MIT.
-//
-// The band is not glass: a flat fill, no engine, no picture of the page. Above it, a sharp copy of
-// the reels shows what the band holds.
-//
-// The motion was measured frame by frame on Arc UI's Date reel (uiarc.dev/components/date-reel):
-// its drum (20° a row, a radius of 3.36 rows, a perspective four radii away, opacity cos^1.5), its
-// drag (one row per row of arc under the finger), its flick (friction of e^-3t that lands on an
-// entry), its settle (a spring of ω 17.5, ζ 1.04), its stretch (`rubberBand`, 3 rows, 0.5) and its
-// way in (each reel 70 ms after the last). Only what a recording of its page shows was taken; the
-// code is the kit's own (DATE_REEL).
-
 import { DateInput, DateInputSegment, createDateInputController, type DateInputSegmentData } from '@ui-sdk/react/date-input'
 import { TimeInput, TimeInputSegment, createTimeInputController } from '@ui-sdk/react/time-input'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps, type CSSProperties, type FocusEvent, type KeyboardEvent, type PointerEvent } from 'react'
@@ -40,59 +11,28 @@ export type GlassDateReelMode = 'datetime' | 'date' | 'time'
 type DateInputProps = ComponentProps<typeof DateInput>
 
 export type GlassDateReelProps = {
-  /** Which reels: date and time (default), the date alone, or the time alone. */
   mode?: GlassDateReelMode
-  /** The value, as UI SDK's Date Input takes it: `"2026-12-10T09:00"`, `"2026-12-10"` or `"09:00"`. Pass it to control the picker. */
   value?: string | null
-  /** The value it starts with when uncontrolled. Left out, the reels start at now. */
   defaultValue?: string | null
-  /** Runs once a reel has come to rest on a new entry, and on every change from the keyboard. */
   onValueChange?: DateInputProps['onValueChange']
-  /** The earliest value (ISO). Also where the year reel begins (default: 100 years back). */
   min?: string
-  /** The latest value (ISO). Also where the year reel ends (default: 20 years ahead). */
   max?: string
-  /** A 12 or 24 hour clock. Defaults to the locale's. */
   hourCycle?: 12 | 24
-  /** The language for the reels' order, month names and AM/PM. Defaults to the page's. */
   locale?: string
-  /** Dates that can't be chosen (UI SDK's matchers). Date modes only. */
   unavailable?: DateInputProps['unavailable']
-  /** Minutes between two entries of the minute reel: 1 (default), 5, 10, 15 or 30. */
   minuteStep?: 1 | 5 | 10 | 15 | 30
-  /** The reels turn in, one after another, the first time the picker is seen. Default `true`. */
   intro?: boolean
   disabled?: boolean
   readOnly?: boolean
   required?: boolean
-  /** Submits the ISO value under this name. */
   name?: string
   form?: string
-  /** UI SDK's controller (`createDateInputController()`, or `createTimeInputController()` with `mode="time"`), to set the value from elsewhere: the reels turn to it. */
   controller?: { setValue: (value: string | null) => boolean; getValue: () => string | null }
   'aria-label'?: string
   'aria-labelledby'?: string
-  /** On the picker: its width (it is as wide as its reels by default). */
   className?: string
 }
 
-/**
- * The reels' geometry and motion, in rows (one row = `row` px). Measured on Arc UI's Date reel:
- * do not tune casually.
- *   angle   — a row turns the drum this far (radians: 20°)
- *   radius  — the drum's radius, in rows
- *   depth   — how far the eye is, in radii (the perspective that narrows a row as it turns away)
- *   fade    — a row's opacity is cos(angle)^fade
- *   drag    — px the finger moves for one row (about a row of the drum's arc at the band)
- *   friction — a flick glides on with velocity × e^(−friction·t), and lands on the entry it reaches
- *   spring  — a reel let go or stepped by a key settles on this spring
- *   set     — a value set from outside (the controller, a reset) turns the reels on this softer one
- *   stretch — past its first or last entry a reel follows the finger through rubberBand(d, limit, resistance)
- *   wheel   — px of a wheel's deltaY for one row, followed on a stiffer spring (`wheelSpring`)
- *   stagger — seconds between two reels setting off together (the way in, a value set from outside)
- *   intro   — rows each reel turns on its way in (one more for each reel after the first)
- *   reveal  — the reels' fade on their way in: its length, its curve, and how long after its start the reel turns
- */
 export const DATE_REEL = {
   row: 36,
   angle: (20 * Math.PI) / 180,
@@ -111,17 +51,14 @@ export const DATE_REEL = {
   reveal: { duration: 0.36, ease: 'cubic-bezier(.22,1,.36,1)', turn: 0.12 },
 }
 
-// Rows drawn on each side of the band: past 4, a row has turned away (its angle passes 90°).
 const SIDE = 5
 const NODES = SIDE * 2 + 1
 
-/** Calls `change` whenever the page's language (`<html lang>`) changes: a site that switches language without a reload. */
 const onPageLang = (change: () => void) => {
   const watch = new MutationObserver(change)
   watch.observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] })
   return () => watch.disconnect()
 }
-/** The fade of a reel on its way in, after the reels before it. */
 const fade = (order: number) => `opacity ${DATE_REEL.reveal.duration}s ${DATE_REEL.reveal.ease} ${order * DATE_REEL.stagger}s`
 const mod = (a: number, n: number) => ((a % n) + n) % n
 const pad2 = (v: number) => String(v).padStart(2, '0')
@@ -129,25 +66,18 @@ const daysIn = (year: number, month: number) => new Date(Date.UTC(year, month, 0
 
 type Type = DateInputSegmentData['type']
 
-/** What a reel shows: its entries (min + i × step, i < count), whether it goes round, and their names. */
 type Spec = { type: Type; min: number; count: number; step: number; cyclic: boolean; label: (value: number) => string }
 
 type Reel = {
   spec: Spec
-  /** Position in entries (fractional while it turns; a cyclic reel's may leave 0…count, its names go round). */
   pos: number
-  /** The entry the reel was last sent to (an index), and the value UI SDK holds for it. */
   target: number
   value: number | null
   motion: 'rest' | 'drag' | 'glide' | 'spring' | 'wheel'
   spring: Spring
-  /** The spring it settles on (DATE_REEL.spring, or DATE_REEL.set for a value set from outside). */
   pace: { omega: number; zeta: number }
-  /** Glide: the rate the remaining distance falls at (per second). */
   rate: number
-  /** Seconds before its motion starts (a stagger). */
   wait: number
-  /** The motion is the user's: commit the entry it lands on. */
   commit: boolean
   wheelTarget: number
   wheelIdle: number
@@ -161,7 +91,6 @@ type Reel = {
 const index = (spec: Spec, value: number) => Math.round((value - spec.min) / spec.step)
 const valueAt = (spec: Spec, i: number) => spec.min + (spec.cyclic ? mod(i, spec.count) : Math.max(0, Math.min(spec.count - 1, i))) * spec.step
 
-/** The ISO value for these segments with one of them changed (empty ones take now). */
 function compose(segments: DateInputSegmentData[], mode: GlassDateReelMode, change: Partial<Record<Type, number>>) {
   const now = new Date()
   const f: Partial<Record<Type, number>> = {}
@@ -183,7 +112,6 @@ function compose(segments: DateInputSegmentData[], mode: GlassDateReelMode, chan
   return mode === 'date' ? date : `${date}T${time}`
 }
 
-/** Now, as the value of this mode, on the minute step. */
 function nowValue(mode: GlassDateReelMode, step: number) {
   const d = new Date()
   d.setMinutes(Math.round(d.getMinutes() / step) * step, 0, 0)
@@ -192,14 +120,12 @@ function nowValue(mode: GlassDateReelMode, step: number) {
   return mode === 'time' ? time : mode === 'date' ? date : `${date}T${time}`
 }
 
-/** All the reels of one picker, and the one loop that turns them. */
 class Reels {
   reels = new Map<Type, Reel>()
   raf = 0
   last = 0
   reduced = false
   commit: (type: Type, value: number) => void = () => {}
-  /** When a key last went down in a reel: a value that changes just after it is the key's. */
   keyAt = -Infinity
 
   wake() {
@@ -225,7 +151,6 @@ class Reels {
     if (moving) this.wake()
   }
 
-  /** Sends a reel to an entry on the spring, from where it is and as fast as it goes. */
   settle(reel: Reel, target: number, { commit = false, wait = 0, pace = DATE_REEL.spring } = {}) {
     reel.target = target
     reel.pace = pace
@@ -237,7 +162,6 @@ class Reels {
     this.wake()
   }
 
-  /** The entry a reel would land on from where it is, going `delta` entries on (clamped when it ends). */
   land(reel: Reel, at: number) {
     const i = Math.round(at)
     return reel.spec.cyclic ? i : Math.max(0, Math.min(reel.spec.count - 1, i))
@@ -280,7 +204,6 @@ class Reels {
     return moving || !this.rest(reel)
   }
 
-  /** The reel has landed: keep its position small, and hand UI SDK the entry if the user turned it there. */
   rest(reel: Reel) {
     const { spec } = reel
     reel.motion = 'rest'
@@ -302,7 +225,6 @@ class Reels {
     return false
   }
 
-  /** Lays the reel's rows on the drum: up and down a circle, narrowed by perspective, faded as they turn away. */
   draw(reel: Reel) {
     const { row, angle, radius, depth, fade } = DATE_REEL
     const R = radius * row
@@ -337,7 +259,6 @@ class Reels {
   }
 }
 
-/** The names of a type's entries in this locale. */
 function specOf(segment: DateInputSegmentData, locale: string | undefined, step: number, years: [number, number]): Spec {
   const { type } = segment
   if (type === 'month') {
@@ -383,9 +304,6 @@ export function GlassDateReel({
   const own = useMemo(() => (mode === 'time' ? createTimeInputController() : createDateInputController()), [mode])
   const ctl = controller ?? own
   const reels = useMemo(() => new Reels(), [])
-  // Month names and AM/PM in the page's language; English on the server and while hydrating, as UI SDK's segments are.
-  // Followed while the picker is on the page, and handed to UI SDK too: it reads the page's language once, when the
-  // picker mounts, and its hour cycle (whether there is an AM/PM reel) comes from it.
   const names = useSyncExternalStore(
     onPageLang,
     () => locale ?? (document.documentElement.lang || navigator.language),
@@ -412,8 +330,6 @@ export function GlassDateReel({
     }
   }, [reels])
 
-  // The way in: the first time half of it is on screen, each reel turns in from DATE_REEL.intro rows
-  // back (a reel that ends comes from its other end), one after another, as it fades in.
   useEffect(() => {
     if (introState !== 'wait' || !root.current) return
     const el = root.current
@@ -504,16 +420,12 @@ function ReelRow({
   const editable = segments.filter((s) => s.editable)
   const height = 2 * DATE_REEL.radius * DATE_REEL.row
 
-  // A value that changed from outside the reels (a key, a typed digit, the controller, a month that
-  // shortens the day) turns the reels to it on the spring, the shorter way round, one after another.
-  // A key or a typed digit turns them on the spring a release lands on; the controller, on a softer one.
   useLayoutEffect(() => {
     const pace = performance.now() - reels.keyAt < 250 ? DATE_REEL.spring : DATE_REEL.set
     let order = 0
     for (const s of editable) {
       const reel = reels.reels.get(s.type)
       if (!reel || s.value === null) continue
-      // A value past a reel that ends (a year typed outside its wheel) holds the reel at its end.
       const want = reel.spec.cyclic ? index(reel.spec, s.value) : Math.max(0, Math.min(reel.spec.count - 1, index(reel.spec, s.value)))
       const current = reel.spec.cyclic ? mod(reel.target, reel.spec.count) : reel.target
       reel.value = s.value
@@ -533,7 +445,6 @@ function ReelRow({
 
   return (
     <>
-      {/* The band: one flat fill across every reel, behind the entry each one holds. */}
       <div
         aria-hidden
         className="pointer-events-none absolute inset-x-0 z-[1] rounded-xl bg-black/[0.05] dark:bg-white/[0.1]"
@@ -542,7 +453,6 @@ function ReelRow({
       {editable.map((s, i) => (
         <ReelColumn key={s.type} segment={s} disabled={disabled} readOnly={readOnly} order={i} reels={reels} locale={locale} step={step} years={years} mode={mode} ctl={ctl} height={height} playing={playing} />
       ))}
-      {/* The text between segments (slashes, a colon) is UI SDK's and stays out of sight: reels stand side by side. */}
       {segments
         .filter((s) => !s.editable)
         .map((s) => (
@@ -588,11 +498,9 @@ function ReelColumn({
   const lens = useRef<HTMLSpanElement>(null)
   const spec = useMemo(
     () => specOf(segment, locale, step, years),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [segment.type, segment.min, segment.max, locale, step, years[0], years[1]],
   )
 
-  // The reel's model: made once, its entries kept up to date (a month changes the days).
   useLayoutEffect(() => {
     let reel = reels.reels.get(segment.type)
     const raw = segment.value === null ? 0 : index(spec, segment.value)
@@ -628,11 +536,10 @@ function ReelColumn({
     reel.lens = Array.from(lens.current?.children ?? []) as HTMLElement[]
     reel.shown = []
     reels.draw(reel)
-  }, [reels, segment.type, spec]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [reels, segment.type, spec])
 
   useEffect(() => () => void reels.reels.delete(segment.type), [reels, segment.type])
 
-  // The wheel turns the reel too (not the page); it lands on the nearest entry once the wheel stops.
   useEffect(() => {
     const node = el.current
     if (!node) return
@@ -662,9 +569,6 @@ function ReelColumn({
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
     const reel = reels.reels.get(segment.type)
     if (!reel || disabled || e.button !== 0) return
-    // The press focuses the reel's input (for the keyboard) without placing a caret or selecting,
-    // and without the focus ring: an input shows it however it was focused, so a press marks it
-    // (`data-pressed`) and the ring waits for a key.
     e.preventDefault()
     const input = e.currentTarget.querySelector('input') as HTMLInputElement | null
     if (input) {
@@ -673,7 +577,6 @@ function ReelColumn({
     }
     if (readOnly) return
     e.currentTarget.setPointerCapture(e.pointerId)
-    // A reel caught while it turns stops where it is.
     reel.motion = 'drag'
     reel.wait = 0
     reel.drag = { y0: e.clientY, pos0: reel.pos, samples: [{ t: performance.now(), y: e.clientY }], moved: 0, pointer: e.pointerId }
@@ -687,7 +590,6 @@ function ReelColumn({
     drag.moved = Math.max(drag.moved, Math.abs(e.clientY - drag.y0))
     drag.samples.push({ t: performance.now(), y: e.clientY })
     if (drag.samples.length > 8) drag.samples.shift()
-    // One row per row of arc at the band: the drum's face moves with the finger.
     const raw = drag.pos0 - (e.clientY - drag.y0) / rowPx
     const { limit, resistance } = DATE_REEL.stretch
     const last = reel.spec.count - 1
@@ -702,7 +604,6 @@ function ReelColumn({
     reel.drag = null
     e.currentTarget.closest('[data-slot]')?.removeAttribute('data-dragging')
     const { spec } = reel
-    // A tap off the band turns the entry that was tapped in.
     if (drag.moved < 4 && e.type === 'pointerup') {
       const box = e.currentTarget.getBoundingClientRect()
       const R = DATE_REEL.radius * DATE_REEL.row
@@ -711,7 +612,6 @@ function ReelColumn({
       reels.settle(reel, reels.land(reel, reel.pos + rows), { commit: true })
       return
     }
-    // The finger's speed over its last moves (60 ms), in entries a second: none if it had stopped.
     const now = performance.now()
     const recent = drag.samples.filter((s) => now - s.t < 60)
     const first = recent[0]
@@ -721,8 +621,6 @@ function ReelColumn({
     reel.spring.v = v
     const past = !spec.cyclic && (reel.pos < 0 || reel.pos > spec.count - 1)
     if (!past && Math.abs(v) > 0.5) {
-      // A flick glides on and slows by friction; it lands on the entry it reaches, and the glide is
-      // reshaped a little so that it ends there exactly.
       const target = reels.land(reel, reel.pos + v / DATE_REEL.friction)
       const rate = v / (target - reel.pos)
       if (rate > 1 && rate < 8) {
@@ -741,10 +639,6 @@ function ReelColumn({
     reels.settle(reel, reels.land(reel, reel.pos), { commit: true })
   }
 
-  // Keys the reel takes over from UI SDK. With a minute step, the arrow keys go from entry to entry
-  // (UI SDK steps by one minute), and a typed minute between two entries is taken to the nearer one
-  // when the reel is left. The year reel ends where its wheel ends (UI SDK's year runs from 1 to
-  // 9999 and goes round): Home and End go to its first and last year, and the arrows stop there.
   const onKeyDownCapture = (e: KeyboardEvent) => {
     reels.keyAt = performance.now()
     if (e.key !== 'Shift' && e.target instanceof HTMLElement) delete e.target.dataset.pressed
@@ -787,7 +681,6 @@ function ReelColumn({
       className="relative cursor-grab touch-none px-2 text-lg tabular-nums in-data-dragging:cursor-grabbing in-data-disabled:cursor-default in-data-disabled:opacity-50"
       style={{ height, '--reel-i': order } as CSSProperties}
     >
-      {/* As wide as its widest entry. */}
       <span aria-hidden className="invisible grid font-medium" style={{ height: DATE_REEL.row, lineHeight: `${DATE_REEL.row}px`, marginTop: height / 2 - DATE_REEL.row / 2 }}>
         {labels.map((l, i) => (
           <span key={i} className="col-start-1 row-start-1 whitespace-nowrap">
@@ -795,7 +688,6 @@ function ReelColumn({
           </span>
         ))}
       </span>
-      {/* The drum: every row, faint, under the band. */}
       <span
         ref={drum}
         aria-hidden
@@ -807,7 +699,6 @@ function ReelColumn({
           <span key={i} data-reel-item="" className={item} style={itemStyle} />
         ))}
       </span>
-      {/* What the band holds, sharp, over it. */}
       <span
         ref={lens}
         aria-hidden
@@ -820,12 +711,6 @@ function ReelColumn({
           <span key={i} data-reel-item="" className={item} style={{ ...itemStyle, top: DATE_REEL.row / 2 }} />
         ))}
       </span>
-      {/* UI SDK's segment: the spinbutton the keyboard, the form and assistive technology use, over the
-          whole reel, its text out of sight. No on-screen keyboard: on a phone the reel is turned.
-          UI SDK selects the segment's text whenever its value changes while it has focus. iOS draws
-          that selection itself, over the page, and ignores ::selection on a field: a dark box at the
-          start of the reel, in the band, all the while it turns. It leaves out the selection of a
-          field that is fully transparent, so a field focused by a press is (`data-pressed`). */}
       <Segment
         mode={mode}
         segment={segment}
@@ -837,7 +722,6 @@ function ReelColumn({
   )
 }
 
-/** The segments as the reels last saw them (for composing a value from a key the reel took over). */
 function reelSegments(reels: Reels): DateInputSegmentData[] {
   return Array.from(reels.reels.values()).map(
     (r) => ({ type: r.spec.type, value: r.value, editable: true, key: r.spec.type, text: '', min: r.spec.min, max: r.spec.min + (r.spec.count - 1) * r.spec.step, empty: r.value === null, label: '' }) as DateInputSegmentData,

@@ -1,35 +1,5 @@
 'use client'
 
-// GlassSlideToConfirm — a slide-to-confirm track whose thumb is a liquid glass lens.
-// Drag the thumb to the end to run one deliberate action; let go early and it springs back:
-//
-//   <GlassSlideToConfirm pendingLabel="Sending" successLabel="Sent" onConfirm={send}>
-//     Slide to send $240
-//   </GlassSlideToConfirm>
-//
-//   idle      ( › )  Slide to send $240       the thumb rests as frosted white glass; the label
-//                                             is dim and a band of light keeps crossing it, at
-//                                             rest and under the glass alike (`shimmer`)
-//   drag      ███═( › )  to send $240         clear glass: it bends the fill and the label
-//                                             it passes and stretches with its speed; its
-//                                             icon takes the fill's text colour; the fill trails it
-//                                             on a bridge that thins as they pull apart,
-//                                             and the track swells around it like a membrane.
-//                                             The end confirms as the thumb reaches it, finger
-//                                             still down; against the start the wall gives a little
-//   pending              Sending ((◌))        the track draws in to a ring around the thumb; the
-//                                             chevron gives way to a spinner
-//   success                 Sent  ( ✓ )       the glass takes the fill's colour and the
-//                                             chevron's stroke bends into a check. It stays
-//                                             confirmed, unless `resetAfter` is set: then the
-//                                             track opens first, the label leaving with its edge,
-//                                             and the thumb flies home after it, squashing a little
-//                                             as it lands against the start
-//
-// Keyboard: arrow keys move the thumb in tenths, End confirms, Home returns, and holding
-// Space or Enter glides it to the end. Colour the fill with `fillClassName`. Without WebGL2
-// or with reduced motion the thumb is a plain white disc that follows the finger. COPY VERBATIM. MIT.
-
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 
 import { drawAround, drawDom } from './dom-snapshot'
@@ -40,139 +10,71 @@ export type GlassSlideState = 'idle' | 'pending' | 'success'
 export type GlassSlideSize = 'sm' | 'md' | 'lg' | 'xl'
 
 export type GlassSlideToConfirmProps = {
-  /** The instruction, written in the track and used as the slider's name: "Slide to send $240". */
   children: string
-  /** Runs once the thumb reaches the end. Return a promise to stay pending until it settles. */
   onConfirm: () => unknown
-  /** Called when `onConfirm` throws or rejects; the thumb springs back to the start. */
   onConfirmError?: (error: unknown) => void
-  /** Written beside the spinner while `onConfirm` runs. */
   pendingLabel?: string
-  /** Written beside the check once it succeeds. */
   successLabel?: string
-  /** Replaces the instruction after a failure, until the next slide. */
   errorLabel?: string
-  /** Share of the track the thumb must pass before letting go confirms. The end itself confirms without letting go. */
   threshold?: number
-  /** Milliseconds after a success before the track opens again. `0` stays confirmed. */
   resetAfter?: number
-  /** Nudge the thumb every few seconds until it has been touched, to show that it moves. */
   hint?: boolean
-  /** The label is dim and a band of light crosses it again and again, at rest and while the thumb is dragged over it. `false` leaves the label plain. */
   shimmer?: boolean
-  /** The thumb's idle icon (default: a chevron). */
   icon?: ReactNode
   size?: GlassSlideSize
-  /** Classes of the fill the thumb pulls behind it: its `bg-*` and the `text-*` written on it. */
   fillClassName?: string
-  /** `false` leaves the track bare: the thumb pulls no fill behind it, and `fillClassName` colours the success alone. */
   fill?: boolean
-  /** The held thumb's rim mirrors the page around the track: a colourful neighbour lights the rim that faces it, and the icon glows. */
   mirror?: boolean
   disabled?: boolean
   className?: string
 }
 
-/** The thumb is designed 80 units tall; the optics are scaled to the slider's 120-unit lens. */
 const OPTION_UNITS = 80
-/**
- * A flick confirms too: let go while the thumb still moves forward at least `speed` px per ms
- * (over the last `window` ms of the drag) and is past `from` of the way, and it confirms as if
- * dragged to the end. Slower, or short of `from`, it goes back home.
- */
 const FLICK = { speed: 0.6, from: 0.5, window: 80 }
 const OPTICS = (OPTION_UNITS * 1.35) / 120
-/** The lens swells evenly while it is held or travels, so the thumb stays round. */
 const SWELL = 0.12
-/** Speed stretches the thumb along its travel, like a drop: up to +20 % wide, −12 % tall. */
 const STRETCH_W = 0.2
 const STRETCH_H = 0.12
-/** The fill's tail follows the thumb about 90 ms behind and overshoots it by a hair as it lands. */
 const TAIL = { omega: 17, zeta: 0.8 }
-/** The bridge between the tail and the thumb pinches in by this share of their distance, up to this share of the thumb's radius. */
 const NECK_SLOPE = 0.2
 const NECK_PINCH = 0.74
-/** The track swells around the held thumb like a membrane: a bell this share of the track's height tall… */
 const BULGE = 0.043
-/** …this many thumb radii wide, growing by up to this share with the thumb's speed… */
 const BULGE_REACH = 1.35
 const BULGE_SPEED = 0.8
-/** …on an underdamped spring, so its edge wobbles once as it settles. */
 const MEMBRANE = { omega: 24, zeta: 0.32 }
-/** A thumb that lands past the end takes the track's end with it, by this share of its way… */
 const RUBBER_TRACK = 0.78
-/** …but neither end of the track ever reaches further out than this (px), however hard the pull. */
 const OVERFLOW = 16
-/** Pushed against the start the thumb leans into the wall: the wall gives this share of its way (up to the thumb's inset). */
 const WALL_GIVE = 0.75
-/**
- * Landing against the start (not pushed there by a finger) the thumb squashes instead of passing
- * the wall: narrower by this share per thumb width it pushes in, at most this share, and taller
- * by this share of that.
- */
 const SQUASH_RATE = 1.15
 const SQUASH = 0.2
 const SQUASH_TALL = 0.6
-/** With `mirror`, the thumb's mark glows while the glass is clear: a faint white light, just around itself. */
 const MARK_GLOW = 'transition-[filter] duration-200 [[data-glass-traveling]_&]:[filter:drop-shadow(0_0_5px_rgb(255_255_255/0.35))]'
-/** The fill swells with the track, by this share of the track's bell. */
 const FILL_BULGE = 0.8
-/** Reaching this far (px) out from under the thumb, the fill is fully shown. */
 const FILL_SHOWN = 6
-/** The track's and the fill's shape at rest: their boxes are 8 px taller on both sides, to leave the swell room. */
 const REST = 'inset(8px 0 round 999px)'
-/** Holding Space or Enter glides the thumb to the end in this many seconds. */
 const HOLD_SECONDS = 0.9
-/** Milliseconds between two idle nudges. */
 const HINT_EVERY = 4200
-/**
- * The label's shimmer (motion-primitives' Text Shimmer, at its defaults): the label is dim, and a
- * band of light reaching `spread` px per letter to either side of its middle crosses it from left
- * to right every `seconds`, from a quarter of the label's width before it to a quarter past it.
- * The reference moves a gradient clipped to the text, which is painted again on every frame. Here
- * the lit label lies under a mask of the band's shape, and the mask and the label move against each
- * other by `reach` % of the label's width to either side (the `75%` in their classes, where they
- * wait): two transforms, which need no painting.
- */
 const SHIMMER = { seconds: 2, spread: 2, reach: 75 }
 const bandOf = (letters: number): CSSProperties => {
   const mask = `linear-gradient(90deg,#0000,#000,#0000) center / ${2 * SHIMMER.spread * letters}px 100% no-repeat`
   return { mask, WebkitMask: mask }
 }
-/** Once confirmed, the spinner takes the chevron's place when the track is this far drawn in. */
 const SPIN_AT = 0.6
 const SPIN = { omega: 18, zeta: 1 }
-/** On a success the white disc dissolves into the fill's colour… */
 const DISSOLVE = { omega: 40, zeta: 1 }
-/** …and the chevron's three points travel to the check's. */
 const MORPH = { omega: 20, zeta: 1 }
-/**
- * A custom `icon` cannot bend into the check: the two swap in place instead. The one that leaves
- * shrinks to this scale, blurs by this many px and fades, while the other comes in the same way
- * reversed, both at once and in about 0.3 s.
- */
 const SWAP = { omega: 30, zeta: 1 }
 const SWAP_SCALE = 0.25
 const SWAP_BLUR = 4
-/** Opening again, the dissolved disc stays until the track is this far drawn in, and the thumb waits at the end until it is this close to open. */
 const REFORM = 0.75
 const REOPEN = 0.09
-/**
- * As the check appears the thumb swells and settles, as a button does under the pointer: by this
- * share of its width at most, on the button's own two springs (a kick that peaks at about 1 on each).
- */
 const POP = 0.12
 const POP_KICK_X = 29
 const POP_KICK_Y = 18.7
-/** The track counts as drawn in around the thumb from here on (0–1 of the way): a success shows only then. */
 const DRAWN = 0.99
-/** The track draws into the thumb, and opens out of it again, in one glide that does not rebound. */
 const DRAW = { omega: 13.4, zeta: 1 }
-/** Once the track is open again the thumb flies home, quicker than an early release springs back. */
 const HOME = { omega: 22, zeta: 0.75 }
 
-// Track height, thumb (inset 4 px), the fill's box (8 px taller on both sides than the thumb),
-// and the boxes that keep both copies of the label aligned.
 const sizes: Record<GlassSlideSize, { host: string; thumb: string; fill: string; label: string; copy: string }> = {
   sm: { host: 'h-10 text-[13px] [&_svg]:size-4', thumb: 'size-8', fill: 'h-12 w-8', label: 'left-10', copy: 'left-9 h-10' },
   md: { host: 'h-12 text-sm [&_svg]:size-[18px]', thumb: 'size-10', fill: 'h-14 w-10', label: 'left-12', copy: 'left-11 h-12' },
@@ -181,7 +83,6 @@ const sizes: Record<GlassSlideSize, { host: string; thumb: string; fill: string;
 }
 
 const svg = { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeLinecap: 'round', strokeLinejoin: 'round' } as const
-// The thumb's mark is one stroke of three points: a chevron at 0, a check at 1.
 const CHEVRON = [9.5, 5.5, 16, 12, 9.5, 18.5]
 const CHECK = [4.5, 12.75, 10.5, 18.75, 19.5, 5.25]
 const markPath = (k: number) => {
@@ -218,7 +119,6 @@ export function GlassSlideToConfirm({
   const s = sizes[size]
   const [state, setState] = useState<GlassSlideState>('idle')
   const [failed, setFailed] = useState(false)
-  // Swaps animate only after the first slide, never on page load.
   const [touched, setTouched] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -244,9 +144,7 @@ export function GlassSlideToConfirm({
     }
   }
   const text = failed ? (errorLabel ?? children) : children
-  // Only the instruction shimmers: not an error, nor the label of a disabled slide.
   const shimmers = shimmer && !failed && !disabled
-  // What the gesture reads: always the latest props, without rebuilding the glass.
   const live = useRef({ run, threshold, hint, disabled, state, fill, mirror, shimmers })
   live.current = { run, threshold, hint, disabled, state, fill, mirror, shimmers }
 
@@ -257,7 +155,6 @@ export function GlassSlideToConfirm({
     }
   }, [])
 
-  // The thumb's marks are driven by springs: a new state starts them. The shimmer is looked at again too.
   useLayoutEffect(() => controller.current?.wake(), [state, shimmers, disabled])
 
   useEffect(() => {
@@ -286,31 +183,25 @@ export function GlassSlideToConfirm({
     const spinner = part('spinner')
     const check = part('check')
     if (!track || !bed || !label || !fill || !copy || !status || !thumb || !disc || !done || !mark || !spinner || !check) return
-    // The default chevron bends into the check; a custom `icon` fades to it instead.
     const ink = mark.querySelector('[data-glass-slide="ink"]')
     const checkPath = check.querySelector('path')
     let engine = getGlassEngine()
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
 
-    // Geometry (CSS px): track width and height, thumb diameter and inset, the thumb's travel.
     let W = 0
     let h = 0
     let d = 0
     let pad = 0
     let travel = 1
     let color: Rgb = [1, 1, 1]
-    /** The fill's colour: the glass takes it on a success. */
     let fillColor: Rgb = [0.2, 0.57, 1]
     let surface: Rgb = [1, 1, 1]
-    // The gesture. `locked`: the thumb's home is the end (the action is running or done).
     let input: 'none' | 'drag' | 'hold' | 'keys' = 'none'
     let locked = live.current.state !== 'idle'
     let arrived = locked
-    // Opening again: the track opens first, the thumb waits at the end.
     let reopening = false
     let dragGoal = 0
     let grab = 0
-    /** The one pointer a drag follows (a second finger changes nothing), and where it has been lately: for a flick. */
     let finger = -1
     let trail: { x: number; t: number }[] = []
     let hold = 0
@@ -319,35 +210,27 @@ export function GlassSlideToConfirm({
     let lensOn = false
     let valueNow = ''
     const x: Spring = { x: 0, v: 0 }
-    // The fill's tail: it trails the thumb both ways. Ahead of it the thumb pulls a thinning
-    // bridge; on the way back the tail is absorbed after the thumb has passed.
     const tail: Spring = { x: 0, v: 0 }
     let stretchX = 1
     let stretchY = 1
     let shown = 0
-    // The membrane: how far the track is pushed outward around the held thumb (0…1 and a wobble).
     const swell: Spring = { x: 0, v: 0 }
     let margin = 8
     let rim = 8
     let shaped = false
     let fillVeil = ''
-    // The thumb is flying home after the track opened again.
     let homing = false
     let bulged = false
     const press: Spring = { x: 0, v: 0 }
     const collapse: Spring = { x: locked ? 1 : 0, v: 0 }
-    // The thumb's marks: the spinner's share, the disc dissolved into the fill, chevron (0) to check (1).
     const spin: Spring = { x: 0, v: 0 }
     const dissolve: Spring = { x: 0, v: 0 }
     const morph: Spring = { x: 0, v: 0 }
     const swap: Spring = { x: 0, v: 0 }
-    // The swell that greets the check, wider and taller on springs of their own.
     const popX: Spring = { x: 0, v: 0 }
     const popY: Spring = { x: 0, v: 0 }
     let greeted = live.current.state === 'success'
     let marks = ''
-    // The label's shimmer: its band runs while the label shows (not once the track has drawn in,
-    // nor out of view, nor with reduced motion).
     let faded = false
     let shimmering = false
     let bands: Animation[] = []
@@ -360,23 +243,11 @@ export function GlassSlideToConfirm({
       bands.forEach((one) => one.cancel())
       bands = []
       if (!on || !band || !lit) return
-      // The band and the lit label under it move against each other: the label stays where it is.
       const to = `translateX(${SHIMMER.reach}%)`
       const from = `translateX(${-SHIMMER.reach}%)`
       const timing = { duration: SHIMMER.seconds * 1000, iterations: Infinity }
       bands = [band.animate({ transform: [from, to] }, timing), lit.animate({ transform: [to, from] }, timing)]
     }
-    /**
-     * The band in the glass's picture of the track. The picture cannot see a mask, so the band is
-     * left out of it and painted here: the lit label, cut to where the band is now, and only ahead
-     * of the fill, which covers the label behind the thumb.
-     *
-     * The lit label itself is the same on every frame: only the band moves over it. So its picture
-     * is taken once, kept (`litPicture`), and copied out for each frame before the band's shape is
-     * cut from the copy. It is taken again when anything it is drawn from changes: its size, its
-     * text, its colour or font, the page's language, a font that has loaded, or the colours read
-     * again (a theme). On a thumb that is dragged this is one picture of the track a frame, not two.
-     */
     let scratch: HTMLCanvasElement | null = null
     let litPicture: HTMLCanvasElement | null = null
     let litKey = ''
@@ -396,7 +267,6 @@ export function GlassSlideToConfirm({
       scratch.width = Math.ceil(wide * dpr)
       scratch.height = Math.ceil(tall * dpr)
       const look = getComputedStyle(lit)
-      // (Its size in whole px: the box it is read from moves with the band, and its width wavers in the fourth decimal as it does.)
       const key = `${wide}|${tall}|${dpr}|${lit.textContent}|${look.color}|${look.font}|${look.letterSpacing}|${look.textTransform}|${look.direction}|${document.documentElement.lang}`
       if (key !== litKey) {
         litKey = key
@@ -449,34 +319,27 @@ export function GlassSlideToConfirm({
       }
     }
 
-    /** Writes the springs to the DOM: thumb, fill, both labels, the retreating track. */
     const write = () => {
       const p = clamp(x.x / travel)
       const c = clamp(collapse.x)
       const off = c * travel
       const r = d / 2
-      // Landing against the start the thumb squashes into the wall; a finger only leans it in.
       const push = input === 'drag' ? 0 : Math.max(0, -x.x)
       const squash = Math.min(SQUASH, (SQUASH_RATE * push) / d)
-      // Where the thumb sits: past the start it leans in only as far as its squashed edge stays inside the track.
       const at = Math.max(x.x, -(pad + r * squash))
       shown = at
-      // The fill starts at the thumb's squashed edge, so its cap stays under the disc.
       const back = Math.min(0, shown + r * squash)
-      // In the fill's own box: where the tail's cap and the thumb sit.
       const tailAt = Math.max(0, tail.x - off - back)
       const headAt = Math.max(0, shown - off - back)
       const gap = headAt - tailAt
       const shift = 12 * p
       const speed = clamp(Math.abs(x.v) / (22 * d))
-      // Against the start the wall gives a little; past the end the track stretches after the thumb.
       const lead = Math.min(OVERFLOW, WALL_GIVE * Math.min(pad, Math.max(0, -at)))
       const stretch = Math.min(OVERFLOW, RUBBER_TRACK * Math.max(0, at - travel))
       stretchX = (1 + STRETCH_W * speed) * (1 - squash) * (1 + POP * popX.x)
       stretchY = (1 - STRETCH_H * speed) * (1 + SQUASH_TALL * squash) * (1 + POP * popY.x)
       disc.style.scale = Math.abs(stretchX - 1) > 0.004 || Math.abs(stretchY - 1) > 0.004 ? `${stretchX.toFixed(3)} ${stretchY.toFixed(3)}` : ''
       const fade = String(+((1 - 0.7 * p) * (1 - smooth(0, 1 / 3, c))).toFixed(3))
-      // The membrane: how far the held thumb pushes the track outward, and how wide that bell is.
       const amp = Math.max(0, swell.x) * BULGE * h * (1 + BULGE_SPEED * speed)
       const reach = (BULGE_REACH * d) / 2
       thumb.style.translate = `${shown.toFixed(2)}px`
@@ -484,8 +347,6 @@ export function GlassSlideToConfirm({
       track.style.right = `${(-stretch).toFixed(2)}px`
       fill.style.translate = `${(off + back).toFixed(2)}px`
       fill.style.width = `${(Math.max(tailAt, headAt) + d).toFixed(2)}px`
-      // The fill's outline: the tail's pill and the thumb's disc, joined by a bridge that thins as
-      // they pull apart. Its long edges rise with the track's bell, a little less.
       const lift = amp * FILL_BULGE
       if (gap > 0.5 || lift > 0.02) {
         const a = tailAt + r
@@ -521,11 +382,7 @@ export function GlassSlideToConfirm({
         fill.style.clipPath = REST
         shaped = false
       }
-      // Lying only under the thumb, the fill would just fringe its edge: under the flat disc it
-      // waits hidden, and under the glass it shows only as far as the glass is clear, so the
-      // frosting lens never rims itself in blue. It comes out over its first few pixels of reach.
       const out = Math.max(tailAt, headAt) - 0.5
-      // A bare track (`fill={false}`) never shows it.
       const show = live.current.fill ? lerp(lensOn ? clamp(press.x) : 0, 1, clamp(out / FILL_SHOWN)) : 0
       const veil = show < 0.01 ? 'hidden' : show > 0.99 ? '' : String(+show.toFixed(3))
       if (veil !== fillVeil) {
@@ -533,7 +390,6 @@ export function GlassSlideToConfirm({
         fill.style.visibility = veil === 'hidden' ? 'hidden' : ''
         fill.style.opacity = veil === 'hidden' ? '' : veil
       }
-      // The track's outline: a pill whose long edges rise in a bell around the thumb.
       const width = W - off + lead + stretch
       if (amp > 0.02 && width - h > 1) {
         const R = h / 2
@@ -560,24 +416,18 @@ export function GlassSlideToConfirm({
       label.style.translate = `${shift.toFixed(2)}px`
       label.style.opacity = fade
       faded = +fade < 0.01
-      // The copy on the fill stays exactly over the label, wherever the fill starts.
       copy.style.translate = `${(shift - off - back).toFixed(2)}px`
       copy.style.opacity = fade
       status.style.opacity = String(+smooth(0.5, 1, c).toFixed(3))
       const s = +clamp(spin.x).toFixed(3)
       const u = +clamp(dissolve.x).toFixed(3)
       const k = +clamp(morph.x).toFixed(3)
-      // How far the check has taken the icon's place.
       const v = +clamp(swap.x).toFixed(3)
       const next = `${s} ${u} ${k} ${v} ${lensOn}`
       if (next !== marks) {
         marks = next
-        // Without the glass the success colour comes in a little ahead of the disc's fading, and
-        // leaves a little after it. With the glass, the glass itself takes the fill's colour.
         done.style.opacity = lensOn ? '0' : String(+Math.sqrt(u).toFixed(3))
-        // The grey track gives way under it, so no grey rim shows around the disc.
         bed.style.opacity = u > 0 ? String(+(1 - u).toFixed(3)) : ''
-        // Left to its classes until it dissolves, so the glass can still hide it.
         disc.style.opacity = u > 0 && !lensOn ? String(+(1 - u).toFixed(3)) : ''
         mark.style.opacity = String(+((1 - s) * (1 - v)).toFixed(3))
         spinner.style.opacity = String(s)
@@ -587,7 +437,6 @@ export function GlassSlideToConfirm({
           ink.setAttribute('d', d)
           checkPath.setAttribute('d', d)
         } else if (glyph) {
-          // A custom icon and the check swap in place: one shrinks, blurs and fades as the other comes in.
           const leave = v > 0 && v < 1
           glyph.style.scale = leave ? String(+lerp(1, SWAP_SCALE, v).toFixed(3)) : ''
           glyph.style.filter = leave ? `blur(${+(SWAP_BLUR * v).toFixed(2)}px)` : ''
@@ -618,12 +467,6 @@ export function GlassSlideToConfirm({
       root.style.cursor = ''
     }
 
-    /**
-     * The track's box on screen, read at the start of a frame the glass is drawn on, before this
-     * frame writes the thumb, the track and the fill: read in `lens` after those writes, it made the
-     * browser lay the page out again on every frame of a slide. Nothing written here moves the
-     * track itself (its parts are absolute and translated), so it is the box `lens` would read.
-     */
     let early: DOMRect | null = null
     let active = false
     const tick = (dt: number, still: boolean) => {
@@ -631,12 +474,9 @@ export function GlassSlideToConfirm({
       active = step(dt, still)
       return active
     }
-    /** One step of every spring. Driven by the glass engine, or by our own loop without WebGL2. */
     const step = (dt: number, still: boolean) => {
       let goal = locked ? travel : 0
       if (input === 'drag') {
-        // The finger may pass the start: the thumb follows it there ever less. It never passes
-        // the end, which confirms as it is reached (`onMove`).
         goal = dragGoal < 0 ? (pad * dragGoal) / (d / 2 - dragGoal) : Math.min(dragGoal, travel)
       }
       else if (input === 'keys') goal = keyValue * travel
@@ -655,13 +495,9 @@ export function GlassSlideToConfirm({
         if (input !== 'none') homing = false
         const a = stepSpring(x, goal, following ? SPRINGS.drag : homing ? HOME : SPRINGS.slide, dt)
         if (!a) homing = false
-        // The lens stays clear until it is within 6 % of the thumb's width from its target.
         const open = lensOn && (following || Math.abs(x.x - goal) > d * 0.06)
         const b = lensOn && stepSpring(press, open ? 1 : 0, SPRINGS.press, dt)
         if (lensOn) {
-          // While the lens is clear the icon is written in the fill's text colour. On a bare track
-          // the clear glass shows the page itself, so a thumb that has landed keeps that colour
-          // until the lens is half frosted over: the icon then never sits dark on dark glass.
           const landing = locked && input === 'none' && !live.current.fill && press.x > 0.5
           if (!open && !landing) delete root.dataset.glassTraveling
           else if ('glassMoving' in root.dataset) root.dataset.glassTraveling = ''
@@ -670,7 +506,6 @@ export function GlassSlideToConfirm({
         const e = stepSpring(swell, following ? 1 : 0, MEMBRANE, dt)
         moving = a || b || c || e
       }
-      // The thumb reached the end: the action starts and the track draws into the thumb.
       if (locked && !arrived && !reopening && Math.abs(x.x - travel) <= d * 0.06) {
         arrived = true
         nudged = true
@@ -682,26 +517,20 @@ export function GlassSlideToConfirm({
         collapse.x = target
         collapse.v = 0
       } else closing = stepSpring(collapse, target, DRAW, dt)
-      // The track is open again: the thumb goes home.
       let freed = false
       if (reopening && collapse.x <= REOPEN) {
         reopening = locked = false
         freed = homing = true
       }
       const now = live.current.state
-      // A success shows once the track has drawn in around the thumb, however soon it came: the
-      // glass takes the fill's colour and the icon turns into the check only then.
       const confirmed = now === 'success' && input === 'none' && collapse.x > DRAWN
-      // The check's first frame kicks the swell, once per success.
       if (confirmed && !greeted && !still) {
         popX.v += POP_KICK_X
         popY.v += POP_KICK_Y
-        // The thumb is lit as it swells, as a button is by a press (the engine's rule, above GLOW).
         engine?.light(view, { on: disc, press: true, brief: true })
       }
       greeted = confirmed
       const spinGoal = now === 'pending' && collapse.x > SPIN_AT ? 1 : 0
-      // Opening again, the disc forms back once the track has let go of the thumb.
       const dissolveGoal = confirmed || (now !== 'success' && dissolve.x > 0.5 && collapse.x > REFORM) ? 1 : 0
       const morphGoal = confirmed ? 1 : 0
       let marking = false
@@ -712,11 +541,9 @@ export function GlassSlideToConfirm({
         popX.x = popY.x = 0
         spin.v = dissolve.v = morph.v = swap.v = popX.v = popY.v = 0
       } else {
-        // The spinner comes in softly and leaves as fast as the disc dissolves.
         const a = stepSpring(spin, spinGoal, spinGoal ? SPIN : DISSOLVE, dt)
         const b = stepSpring(dissolve, dissolveGoal, DISSOLVE, dt)
         const c = stepSpring(morph, morphGoal, MORPH, dt)
-        // The default chevron bends into the check as the disc dissolves; a custom icon swaps with it at its own pace.
         const e = stepSpring(swap, dissolveGoal, ink ? DISSOLVE : SWAP, dt)
         const f = stepSpring(popX, 0, SPRINGS.hoverX, dt)
         const g = stepSpring(popY, 0, SPRINGS.hoverY, dt)
@@ -724,7 +551,6 @@ export function GlassSlideToConfirm({
       }
       write()
       syncShimmer()
-      // While the glass is clear over a shimmering label, its picture is taken on every frame: the band moves in it.
       const glinting = shimmering && lensOn && press.x > 0.05
       return moving || closing || marking || freed || glinting || (input === 'hold' && !still)
     }
@@ -751,8 +577,6 @@ export function GlassSlideToConfirm({
       step: tick,
       lens: (refresh) => {
         if (!lensOn || !engine) return null
-        // A theme switch (or anything else that asks for the colours again): the thumb is glass at
-        // rest too, so it re-reads its own colour, the fill's and the page's here.
         if (refresh) {
           measure()
           forgetLit()
@@ -760,13 +584,6 @@ export function GlassSlideToConfirm({
         const p = clamp(press.x, -0.12, 1.15)
         const pc = clamp(press.x)
         const frost = 1 - pc
-        // Room for the thumb's shadow on either side: its far, soft part reaches about 0.6 of the
-        // thumb's width past its edge while it is held, and the canvas fades out over its last 14 px.
-        // A thumb that ended in success is lit past its edge (the engine's halo, which fades over
-        // some 70 px): the canvas keeps that much more room, or the light would be cut off square
-        // a little above the thumb. It is made as the slide ends, not as the success shows: a
-        // canvas that changes size takes its picture of the page again, and that must not be the
-        // frame the thumb swells on.
         const spill = live.current.state !== 'idle' ? 72 : 0
         const padX = Math.round(d * 0.75 + 12) + OVERFLOW + spill
         const padTop = Math.round(d * 0.3 + 6) + spill
@@ -796,7 +613,6 @@ export function GlassSlideToConfirm({
           surface,
           edgeClear: 0,
           refraction: {
-            // What lies beneath the thumb: the track, the label and the fill.
             paint: (back) => {
               back.translate(padX, padTop)
               drawDom(back, root, {
@@ -815,13 +631,10 @@ export function GlassSlideToConfirm({
             blurCenter: lerp(0.35, 4, frost),
             blurEdge: lerp(2.2, 4, frost),
             frost,
-            // The track is painted whole on every frame the thumb moves, and the thumb reads only
-            // what lies around it: only that part is uploaded.
             part: true,
           },
           cursorLight: true,
           pointerLight: true,
-          // With `mirror`, what the thumb's rim mirrors while it is held (clear): the page around the track.
           reflection: live.current.mirror
             ? {
                 height: d,
@@ -840,14 +653,11 @@ export function GlassSlideToConfirm({
           screenY: box.top + h / 2,
         }
       },
-      // The flat disc hides only once the lens has drawn its first frame. The icon takes the
-      // fill's text colour only while the glass is clear, never on the frosted glass at rest.
       drawn: () => {
         if (!lensOn || 'glassMoving' in root.dataset) return
         root.dataset.glassMoving = ''
         if (input !== 'none' || press.x > 0.05) root.dataset.glassTraveling = ''
       },
-      // The GPU context is gone: the plain disc takes over, on our own loop.
       lost: () => {
         engine = null
         stopLens()
@@ -863,8 +673,6 @@ export function GlassSlideToConfirm({
       const t = e.timeStamp
       trail.push({ x: dragGoal, t })
       while (trail.length > 2 && t - trail[0].t > FLICK.window) trail.shift()
-      // The end confirms by itself, without waiting for the finger to lift: a touch that ends
-      // in a system gesture or outside the window may never send its `pointerup`.
       if (dragGoal >= travel) commit()
       wake()
     }
@@ -884,7 +692,6 @@ export function GlassSlideToConfirm({
       if (e.button !== 0 || input === 'drag' || !usable()) return
       const at = localX(e)
       const left = pad + x.x
-      // Only the thumb starts a slide: a press elsewhere on the track does nothing.
       if (at < left - 10 || at > left + d + 10) return
       nudged = true
       input = 'drag'
@@ -892,7 +699,6 @@ export function GlassSlideToConfirm({
       grab = at - x.x
       dragGoal = x.x
       trail = [{ x: x.x, t: e.timeStamp }]
-      // Keeps the slide alive when the finger leaves the track (a scripted pointer cannot be captured).
       try {
         root.setPointerCapture(e.pointerId)
       } catch {}
@@ -933,8 +739,6 @@ export function GlassSlideToConfirm({
     controller.current = {
       unlock: () => {
         if (!locked) return
-        // The track opens first; the thumb waits at the end and then goes home as it is,
-        // a white disc: the glass opens only under a finger.
         arrived = false
         reopening = true
         input = 'none'
@@ -963,7 +767,6 @@ export function GlassSlideToConfirm({
     root.addEventListener('blur', letGo)
     const io = new IntersectionObserver(([entry]) => {
       view.visible = entry.isIntersecting
-      // The thumb is glass at rest too: white, then the fill's colour once confirmed.
       if (view.visible) {
         startLens()
         view.dirty = true
@@ -979,9 +782,7 @@ export function GlassSlideToConfirm({
       wake()
     })
     ro.observe(root)
-    // A font that has loaded draws the lit label anew: its kept picture is taken again on the next frame drawn.
     document.fonts?.addEventListener('loadingdone', forgetLit)
-    // The idle nudge: a small push the spring returns, until the thumb has been touched.
     const nudge = setInterval(() => {
       if (nudged || !live.current.hint || !usable() || input !== 'none' || !view.visible || reduced.matches || document.hidden) return
       x.v = 8 * d
@@ -1017,7 +818,6 @@ export function GlassSlideToConfirm({
 
   const swap = touched ? { 'data-glass-in': '' } : {}
   const statusText = state === 'pending' ? (pendingLabel ?? '') : state === 'success' ? (successLabel ?? '') : ''
-  // The last status stays written while the track opens again, so it leaves with the track's edge.
   if (statusText) lastStatus.current = statusText
   const centered = 'absolute flex items-center justify-center overflow-hidden px-2'
   const stacked = 'absolute inset-0 flex items-center justify-center opacity-0'
@@ -1041,10 +841,8 @@ export function GlassSlideToConfirm({
     >
       <GlassStyles />
       <canvas ref={canvasRef} aria-hidden style={{ position: 'absolute', zIndex: 30, maxWidth: 'none', pointerEvents: 'none', width: 0, height: 0 }} />
-      {/* The track. Once confirmed its left edge retreats into the thumb, carrying the status text. */}
       <span aria-hidden data-glass-slide="track" className="absolute inset-y-0 right-0 left-0">
         <span data-glass-slide="bed" className="absolute inset-x-0 -inset-y-2 rounded-full bg-black/[0.06] dark:bg-white/[0.1]" style={{ clipPath: REST }} />
-        {/* The success disc is rounded, not clipped: a clip-path leaves a dark seam on its edge. */}
         <span data-glass-slide="done" className={`absolute inset-0 rounded-full opacity-0 ${fillClassName}`} />
         <span data-glass-slide="status" className="absolute top-0 right-full flex h-full items-center pr-3 text-neutral-900 opacity-0 dark:text-white">
           <span key={lastStatus.current} {...swap}>
@@ -1054,8 +852,6 @@ export function GlassSlideToConfirm({
       </span>
       <span aria-hidden data-glass-slide="label" className={`${centered} inset-y-0 right-0 ${s.label} ${failed ? 'text-red-600 dark:text-red-400' : ''}`}>
         {shimmers ? (
-          // The label dim, and over it the same label lit, under a mask shaped like the band of light.
-          // Both wait a band's way off to the left until the shimmer runs (and stay there with reduced motion, where the label is plain).
           <span className="relative">
             <span className="motion-safe:text-neutral-400 dark:motion-safe:text-neutral-500">{text}</span>
             <span data-glass-slide="band" className="absolute inset-0 [transform:translateX(-75%)] text-black motion-reduce:hidden dark:text-white" style={bandOf(text.length)}>
@@ -1066,16 +862,11 @@ export function GlassSlideToConfirm({
           text
         )}
       </span>
-      {/* The fill the thumb pulls behind it, with its own copy of the label. */}
       <span aria-hidden data-glass-slide="fill" className={`absolute -top-1 left-1 overflow-hidden rounded-full ${s.fill} ${fillClassName}`} style={{ clipPath: REST }}>
         <span data-glass-slide="copy" className={`${centered} top-1 ${s.copy}`}>
           {text}
         </span>
       </span>
-      {/* The thumb: frosted white glass with a dark icon, drawn by the glass engine (the flat disc is
-          only its fallback). It clears while it moves, the icon on top in the fill's text colour (on a
-          bare track: dark on a light page, white on a dark one). Once
-          confirmed the spinner takes the icon's place; on a success the glass takes the fill's colour. */}
       <span
         aria-hidden
         data-glass-slide="thumb"

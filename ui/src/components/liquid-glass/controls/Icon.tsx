@@ -18,7 +18,6 @@ export const iconNames = [
 
 export type IconName = (typeof iconNames)[number]
 
-// 24 × 24 stroke paths; circles are [cx, cy, r]. Shared with canvas drawing (glass/draw.ts).
 export const iconShapes: Record<IconName, { paths: string[]; circles?: [number, number, number][] }> = {
   sun: {
     circles: [[12, 12, 4]],

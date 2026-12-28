@@ -7,7 +7,12 @@ spacing utility inside the glass components. Unwrapping the utilities layer
 lets them share the normal cascade. Theme variables stay layered.
 """
 
+import re
 import sys
+
+
+def strip_comments(css: str) -> str:
+    return re.sub(r'/\*[\s\S]*?\*/', '', css)
 
 
 def flatten(css: str) -> str:
@@ -17,7 +22,6 @@ def flatten(css: str) -> str:
     while i < n:
         ch = css[i]
         if ch == '@' and css.startswith('@layer', i):
-            # Read the prelude (up to `{` or `;`) without being fooled by strings.
             j = i + len('@layer')
             depth_quote = None
             while j < n:
@@ -38,10 +42,8 @@ def flatten(css: str) -> str:
                 break
             name = css[i + len('@layer'):j].strip()
             if css[j] == ';':
-                # `@layer a, b, c;` order statement: drop it, layers still work.
                 i = j + 1
                 continue
-            # Find the matching closing brace.
             depth = 0
             k = j
             quote = None
@@ -67,7 +69,6 @@ def flatten(css: str) -> str:
             body = css[j + 1:k]
             if name in ('theme, base, components, utilities', 'utilities'):
                 if name == 'theme, base, components, utilities':
-                    # The order statement lost its braces in practice; treat as no-op.
                     i = k + 1
                     continue
                 out.append(flatten(body))
@@ -83,6 +84,6 @@ def flatten(css: str) -> str:
 if __name__ == '__main__':
     src, dst = sys.argv[1], sys.argv[2]
     with open(src, encoding='utf-8') as fh:
-        data = fh.read()
+        data = strip_comments(fh.read())
     with open(dst, 'w', encoding='utf-8') as fh:
         fh.write(flatten(data))

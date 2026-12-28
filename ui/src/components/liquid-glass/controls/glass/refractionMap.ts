@@ -1,13 +1,8 @@
-// The liquid-glass.vercel.app edge refraction, baked into an feDisplacementMap image
-// so a CSS backdrop-filter can bend the live page behind a DOM element.
-
 export const glassShapes = ['rounded', 'rectangle', 'circle', 'ellipse'] as const
 export type GlassShape = (typeof glassShapes)[number]
 
 export type RefractionMap = {
-  /** PNG data URL: R/G hold the x/y sample offset around 0.5. */
   href: string
-  /** feDisplacementMap scale that decodes the offsets back to px. */
   scale: number
 }
 
@@ -28,10 +23,6 @@ function sdEllipse(px: number, py: number, a: number, b: number) {
   return k1 === 0 ? -Math.min(a, b) : (k0 * (k0 - 1)) / k1
 }
 
-/**
- * Offsets follow the reference shader: -dir · strength · ratio⁸, where strength is a
- * fraction of `basis` (the reference used its full-window canvas).
- */
 export function createRefractionMap(
   shape: GlassShape,
   width: number,

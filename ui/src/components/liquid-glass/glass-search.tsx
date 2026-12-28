@@ -1,43 +1,5 @@
 'use client'
 
-// GlassSearch — a search field that looks in several layers at once (apps, files, people: whatever
-// you name) and opens into its results, one body of liquid glass throughout.
-//
-//   empty, waited on   [ Search          ] (A) (F) (P)   the layers bud off its end as droplets
-//   typing             [ no|tes — Apps              ]    they melt back in; the best match completes the text
-//   results            [ notes                      ]    the field grows down into the list, and the
-//                      | Apps  Files  People        |    layers that answered line up as chips
-//                      | Notes                      |
-//
-//   <GlassSearch
-//     label="Search"
-//     placeholder="Search"
-//     layers={[
-//       { value: 'apps', label: 'Apps', icon: <Grid />, items: [{ value: 'notes', label: 'Notes' }] },
-//       { value: 'files', label: 'Files', icon: <Folder />, search: (query, signal) => findFiles(query, signal) },
-//     ]}
-//     onAction={(item, layer) => open(layer.value, item.value)}
-//   />
-//
-// Typing looks in every layer and ranks what it finds; a layer with `search` answers when its
-// promise settles, and its results join the list then. Press a droplet or a chip and the field
-// looks in that layer alone (it shows in the field; Backspace in the empty field lets it go).
-// Tab or → takes the completion, Enter runs the highlighted result, Escape empties the field.
-// Once a chosen result's `onAction` has settled, the field empties.
-// Left empty for `layersAfter` ms under focus or the pointer, the field lets its layers out: up to
-// four bud off as droplets, as many as leave the field room to type in (the rest show as chips
-// once there are results). Each droplet's icon rides with it and comes into focus as it lands.
-// A placeholder that does not fit the field (it is at its narrowest with the droplets out) flows
-// through it without end, as a marquee does.
-// `arrive` plays the field's arrival when it mounts (out of a blur, a little large): for a field
-// that is summoned, in a dialog or on a shortcut.
-//
-// UI SDK's Command owns the behaviour (the listbox, the highlight and arrow keys, Enter, the
-// announcements, ARIA); the kit's engine owns the material. The field is a surface, droplets
-// included: a press lights it where it lands and nothing is pulled. Needs @ui-sdk/core and
-// @ui-sdk/react. Without WebGL2 it is a plain frosted field with round buttons at its end.
-// COPY VERBATIM. MIT — https://github.com/bilalgursen/liquid-glass
-
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList, createCommandController } from '@ui-sdk/react/command'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 
@@ -45,79 +7,45 @@ import { getGlassEngine, stepSpring, type GlassTempo, type Spring } from './engi
 import { GlassLayer, useGlassTempo, type GlassMaterial, type GlassOptics } from './glass-layer'
 
 export type GlassSearchItem = {
-  /** Identifies the result inside its layer. */
   value: string
-  /** The text shown, and what typing is matched against. */
   label: string
-  /** A second, quieter line under the label. */
   description?: string
-  /** Default: its layer's icon. */
   icon?: ReactNode
-  /** More words typing matches. */
   keywords?: string[]
   disabled?: boolean
 }
 
 export type GlassSearchLayer = {
   value: string
-  /** Names the layer: its droplet's and its chip's accessible name, and the chip's text. */
   label: string
   icon: ReactNode
-  /** Results known up front. Typing ranks them. */
   items?: GlassSearchItem[]
-  /**
-   * Results that take a while: called with what was typed, and aborted when it changes. What it
-   * resolves with joins the list when it arrives (it is not filtered again, only ranked).
-   */
   search?: (query: string, signal: AbortSignal) => Promise<GlassSearchItem[]>
 }
 
 export type GlassSearchProps = {
   layers: GlassSearchLayer[]
-  /** The field's accessible name. */
   label: string
   placeholder?: string
-  /** Runs when a result is chosen: Enter on the highlighted one, or a press. Return a promise and the result stays pending until it settles; then the field empties. */
   onAction?: (item: GlassSearchItem, layer: GlassSearchLayer) => unknown
   onQueryChange?: (query: string) => void
-  /** The layer the field looks in alone at first (its `value`). Default: every layer. */
   defaultLayer?: string | null
   onLayerChange?: (layer: string | null) => void
-  /** How long the empty field waits, under focus or the pointer, before its layers bud off, in ms. Default 2000. */
   layersAfter?: number
-  /** Play the field's arrival when it mounts: it comes in a little large, out of a blur. For a field that is summoned. Default `false`. */
   arrive?: boolean
-  /** Shown when nothing matches. */
   empty?: ReactNode
-  /** The most results listed at once. Default 50. */
   limit?: number
-  /** Glass look. Default `clear`: frosts and bends what is behind. `tinted` takes the field's own `bg-*` class. */
   material?: GlassMaterial
-  /** Clear glass: how much tint covers the backdrop (0–1, default 0.74). */
   tint?: number
-  /** Clear glass: how much the backdrop is frosted, in px like CSS `blur()` (default 3.5). */
   blur?: number
-  /** Fine-tuning of the glass (see GlassOptics). */
   optics?: GlassOptics
-  /** `quick`: the field grows into its results in 250 ms and shuts in 200 (Emil Kowalski's timings), not about 640 ms and 1.6 s. Default: the page's tempo (`setGlassTempo`), else `default`. */
   tempo?: GlassTempo
-  /** Sizes the field: its width is yours (`w-96`, `w-full max-w-xl`). */
   className?: string
 }
 
-// The field is 48 px tall and so are its droplets. The engine draws four droplets at most.
 const HEIGHT = 48
 const DROPLETS = 4
 
-/**
- * The field's own timing and measures, read on every render (the droplets' motion itself is the
- * engine's: BUD and SPRINGS.bud* in engine.ts). These values are the look: do not tune them casually.
- */
-/**
- * The quick tempo (`tempo="quick"`, GlassTempo in engine.ts): Emil Kowalski's time for a list that
- * opens. Critically damped, the field is within 2% of its results by 250 ms and shut by 200 (about
- * 640 ms and 1.6 s by default); the text's room follows the droplets over 250 ms and 200.
- */
 export const SEARCH_QUICK = {
   opening: { mass: 1, stiffness: 545, damping: 47 },
   closing: { mass: 1, stiffness: 841, damping: 58 },
@@ -126,42 +54,23 @@ export const SEARCH_QUICK = {
 }
 
 export const SEARCH = {
-  /** The gap between droplets, and between the field and the first one (px). */
   gap: 8,
-  /** The field keeps at least this much of itself (px) when its droplets are out: fewer come out of a narrow one. */
   bodyMin: 120,
-  /**
-   * The field growing into its results, and shutting over them: its height rides a spring with
-   * some weight. More `mass` makes it slower to start and to stop (and, past what `damping`
-   * holds, it swings past its place before it settles); more `stiffness` pulls it there harder;
-   * more `damping` calms it. Shutting is the softer of the two, so an emptied field never snaps.
-   */
   opening: { mass: 7, stiffness: 586, damping: 132 },
   closing: { mass: 4, stiffness: 307, damping: 132 },
-  /** Typed in while its droplets are out, the field takes them back in first: it opens this much later (ms). */
   meltMs: 91,
-  /** The text's own room follows the field's end: over this long as the droplets come out (ms), and this long as they go back in. */
   rowMs: 500,
   rowBackMs: 248,
-  /**
-   * A droplet's icon rides with its droplet and comes in as it lands: it begins to show once the
-   * droplet is `iconFrom` of the way out (0–1) and is all there at `iconTo`. On the way it fades
-   * up, grows from its own centre (from `iconScale` × its size) and clears out of `iconBlur` px
-   * of blur. Each droplet has its own way out, so the icons come in order.
-   */
   iconFrom: 0.7,
   iconTo: 0.99,
   iconScale: 0.4,
   iconBlur: 7,
-  /** A placeholder too long for the field flows through it at this speed (px a second), its two copies this far apart (px). */
   flowSpeed: 44,
   flowGap: 40,
-  /** With `arrive`: the field comes in over this long (ms), from this much larger (×). */
   arriveMs: 149,
   arriveScale: 1.1,
 }
 
-// A flowing placeholder fades out at both ends of its room instead of being cut.
 const FLOW_FADE = 'linear-gradient(to right,transparent,#000 14px,#000 calc(100% - 14px),transparent)'
 const FLOW_MASK: CSSProperties = { maskImage: FLOW_FADE, WebkitMaskImage: FLOW_FADE }
 
@@ -172,14 +81,6 @@ const ARRIVE_CSS = `
 @media (prefers-reduced-motion:reduce){[data-glass-arrive]{animation:glass-search-fade .15s ease-out}}
 `
 
-// The field's own glass, under yours: Button's glass with a frosted face that takes only a
-// quarter of the kit's light (inner shading, the reflection across the top, the caustic), a
-// hairline of dark on its very edge, and vivid colour through it. Inside that hairline its rim is
-// a button's: no line of its own, only the light. The rim
-// keeps its light, which leans towards the pointer as it moves around the field: that is why
-// `light` stays as it is and only the face's shares are turned down. Its shadow is Card's: as
-// soft, as deep and as faint, whatever the field's own height (Card casts its in CSS; here the
-// glass casts it, so it follows the droplets too), and it begins right at the field's edge.
 const OPTICS: GlassOptics = {
   outlineColor: '#000000',
   outlineAlpha: 0.13,
@@ -196,9 +97,7 @@ const OPTICS: GlassOptics = {
   shadowFlush: true,
 }
 
-// The look before the glass draws (first paint, and the permanent look without WebGL2).
 const fallback: Record<GlassMaterial, string> = {
-  // Text follows the glass's own tone once it draws, so it reads on any backdrop.
   clear:
     'border border-black/10 bg-white/70 text-neutral-900 shadow-sm backdrop-blur-md dark:border-white/15 dark:bg-neutral-900/70 dark:text-white data-[glass-tone=dark]:text-white data-[glass-tone=light]:text-neutral-900',
   tinted: '',
@@ -212,7 +111,6 @@ const Lens = () => (
   </svg>
 )
 
-// Letters compare without case or accents (ç = c, İ = i), so "sik" finds "Şikâyet".
 const fold = (text: string) =>
   text
     .normalize('NFKD')
@@ -220,7 +118,6 @@ const fold = (text: string) =>
     .replace(/ı/g, 'i')
     .toLowerCase()
 
-/** How well a result answers what was typed: 0 = not at all. The start of the label counts most, then the start of a word, then anywhere, then a keyword. */
 function rank(item: GlassSearchItem, typed: string) {
   if (!typed) return 1
   const text = fold(item.label)
@@ -255,14 +152,12 @@ export function GlassSearch({
   const { gap: GAP, bodyMin: BODY_MIN, meltMs: MELT_MS } = SEARCH
   const quick = useGlassTempo(tempo) === 'quick'
   const time = quick ? SEARCH_QUICK : SEARCH
-  // Yours over the field's own.
   const glass = useMemo<GlassOptics>(() => ({ ...OPTICS, ...optics, dark: { ...OPTICS.dark, ...optics?.dark } }), [optics])
   const [controller] = useState(createCommandController)
   const [query, setQuery] = useState('')
   const revision = useRef(0)
   const [layer, setLayer] = useState<string | null>(defaultLayer)
   const chosen = layers.find((l) => l.value === layer) ?? null
-  // Looking: something is typed, or one layer is chosen (it lists what it has).
   const active = query !== '' || chosen !== null
 
   const pick = (next: string | null) => {
@@ -277,7 +172,6 @@ export function GlassSearch({
     onQueryChange?.(next)
   }
 
-  // Layers that answer later. What one sent last stays listed until its next answer arrives.
   const [remote, setRemote] = useState<Record<string, GlassSearchItem[]>>({})
   const [waiting, setWaiting] = useState(0)
   const layersRef = useRef(layers)
@@ -316,7 +210,6 @@ export function GlassSearch({
     for (const l of layers) {
       if (chosen && l !== chosen) continue
       const own = (l.items ?? []).map((item) => ({ item, score: rank(item, typed) }))
-      // A layer that searched for itself has matched already: its results are only ranked.
       const sent = (remote[l.value] ?? []).map((item) => ({ item, score: Math.max(1, rank(item, typed)) }))
       for (const { item, score } of [...own, ...sent]) {
         const key = `${l.value}:${item.value}`
@@ -325,19 +218,15 @@ export function GlassSearch({
         found.push({ key, item, layer: l, score })
       }
     }
-    // The best first; equals keep the layers' order. Every layer that answered is named, also one whose results the limit left out.
     return { rows: found.sort((a, b) => b.score - a.score).slice(0, Math.max(1, limit)), answered: new Set(found.map((row) => row.layer)) }
   }, [active, query, layers, chosen, remote, limit])
 
-  // The layers that answered, as chips: a press narrows the search to one.
   const chips = useMemo(() => (chosen ? [] : layers.filter((l) => answered.has(l))), [chosen, layers, answered])
   const top = rows[0]
-  // The best match completes what is typed, when it begins with it.
   const completion = top && query && query.length < 32 && top.item.label.length > query.length && fold(top.item.label.slice(0, query.length)) === fold(query) ? top.item.label.slice(query.length) : ''
 
   const loading = waiting > 0
   const open = active && (rows.length > 0 || !loading)
-  // Closing, the results stay in the glass until it has shut over them: the edge cuts them, they do not fade.
   const [was, setWas] = useState(open)
   const [leaving, setLeaving] = useState(false)
   if (was !== open) {
@@ -348,7 +237,6 @@ export function GlassSearch({
   if (open) last.current = { rows, chips, root: !chosen }
   const shown = open ? { rows, chips, root: !chosen } : last.current
 
-  // The results' own height: the field grows by it. And the field's width: it decides how many droplets fit.
   const body = useRef<HTMLDivElement>(null)
   const [bodyHeight, setBodyHeight] = useState(0)
   const [width, setWidth] = useState(0)
@@ -365,11 +253,9 @@ export function GlassSearch({
     return () => ro.disconnect()
   }, [])
 
-  // The layers bud off once the empty field has been waited on, under focus or the pointer.
   const [focused, setFocused] = useState(false)
   const [hovered, setHovered] = useState(false)
   const [rested, setRested] = useState(false)
-  // As many droplets as leave the field room to type in; fewer than two are none (the chips still name every layer).
   const fit = Math.min(DROPLETS, Math.floor((width - BODY_MIN) / (HEIGHT + GAP)))
   const droplets = layers.length > 1 && fit > 1 ? layers.slice(0, fit) : []
   const waitable = (focused || hovered) && !active && droplets.length > 0
@@ -383,9 +269,7 @@ export function GlassSearch({
   }, [waitable, layersAfter])
   const apart = waitable && rested
   const room = droplets.length * (HEIGHT + GAP)
-  // How far an icon is into focus (0–1 once clamped), from how far out its droplet is.
   const focus = `(var(--glass-drop-out, 1) - ${SEARCH.iconFrom}) / ${Math.max(0.01, SEARCH.iconTo - SEARCH.iconFrom)}`
-  // The droplets on their way back in: the body is still short of its end, so the field waits for it before it opens.
   const [wasApart, setWasApart] = useState(apart)
   const [melting, setMelting] = useState(false)
   if (wasApart !== apart) {
@@ -398,12 +282,6 @@ export function GlassSearch({
     return () => clearTimeout(id)
   }, [melting, MELT_MS])
 
-  // The field's height rides a spring (SEARCH.opening / SEARCH.closing): it grows into its
-  // results once the droplets are back in, and shuts over them. Written straight to the host,
-  // frame by frame, on the engine's frame (before the glass draws, so the glass has the host's
-  // size of that same frame); the glass follows the host's size. Once shut, the results it kept
-  // are let go. Open, a new count of results (typing) gives the field its new height at once: a
-  // key is pressed many times, and the field would glide under every one of them.
   const host = useRef<HTMLDivElement>(null)
   const clip = useRef<HTMLDivElement>(null)
   const tall = useRef<Spring>({ x: HEIGHT, v: 0 })
@@ -421,7 +299,6 @@ export function GlassSearch({
       if (!open) setLeaving(false)
     }
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return land()
-    // Already open and at rest, or open and the results are gone: the new height at once.
     const growing = Math.abs(spring.v) > 0.5
     if (open && !growing && spring.x > HEIGHT + 0.5) return land()
     const advance = (dt: number) => {
@@ -429,10 +306,7 @@ export function GlassSearch({
       const m = Math.max(0.05, mass)
       const k = Math.max(1, stiffness)
       const moving = stepSpring(spring, goal, { omega: Math.sqrt(k / m), zeta: Math.max(0.05, damping) / (2 * Math.sqrt(k * m)) }, Math.min(dt, 1 / 30))
-      // What cuts the results stays a frame behind the host, so they never show past the glass
-      // on a frame the glass is late for.
       inside.style.height = el.style.height
-      // A swing past the shut field is held just short of it: the field never thins to a line.
       el.style.height = `${Math.max(HEIGHT * 0.85, spring.x).toFixed(2)}px`
       el.dispatchEvent(new Event('glass-measure'))
       if (!moving) land()
@@ -447,7 +321,6 @@ export function GlassSearch({
         release()
       }
     }
-    // Without the engine (no WebGL2: a plain field), on frames of its own.
     let raf = 0
     let last = 0
     const tick = (now: number) => {
@@ -459,8 +332,6 @@ export function GlassSearch({
     return () => cancelAnimationFrame(raf)
   }, [goal, open, time])
 
-  // The placeholder is the field's own text (not the input's), so one too long for the field can
-  // flow through it: measured against the room the text has, which narrows as the droplets come out.
   const room2 = useRef<HTMLDivElement>(null)
   const sizer = useRef<HTMLSpanElement>(null)
   const [flow, setFlow] = useState(0)
@@ -491,7 +362,6 @@ export function GlassSearch({
     }
   }
 
-  // A press on the field's own glass (not on a button or a result) goes to the text.
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
     if (e.target instanceof Element && e.target.closest('button, input, [role="option"]')) return
     e.preventDefault()
@@ -518,7 +388,6 @@ export function GlassSearch({
       controller={controller}
       query={query}
       onQueryChange={type}
-      // The layers are searched and ranked here: UI SDK keeps every result it is given.
       filter={false}
       status={loading ? 'loading' : 'idle'}
       onAction={(value: string) => {
@@ -526,7 +395,6 @@ export function GlassSearch({
         if (!row) return
         const selected = ++revision.current
         const result = onAction?.(row.item, row.layer)
-        // The result is found: the field empties once its action has settled (a failed one keeps the text).
         Promise.resolve(result).then(
           () => {
             if (selected === revision.current) type('')
@@ -555,7 +423,6 @@ export function GlassSearch({
         onPointerDown={onPointerDown}
         className={`group/glass absolute inset-x-0 top-0 h-12 cursor-text rounded-[24px] text-[16px] ${fallback[material]}`}
       >
-        {/* The glass layer must be the host's first child. It is shaded for the field's height, however far it has opened. */}
         <GlassLayer material={material} tint={tint} blur={blur} swell={false} droplet={apart ? 'apart' : 'merged'} restHeight={HEIGHT} optics={glass} />
         <div ref={clip} className="absolute inset-x-0 top-0 h-12 overflow-hidden rounded-[inherit]">
           <div className="flex h-12 items-center gap-2.5 pl-4 transition-[padding] ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none" style={{ paddingRight: apart ? room + 8 : 14, transitionDuration: `${apart ? time.rowMs : time.rowBackMs}ms` }}>
@@ -575,7 +442,6 @@ export function GlassSearch({
             <div ref={room2} className="relative h-full min-w-0 flex-1">
               <CommandInput
                 aria-label={label}
-                // Command is an inline list, open at all times to itself: the field says what the glass shows.
                 render={<input aria-expanded={open} />}
                 placeholder={placeholder}
                 onKeyDown={onKeyDown}
@@ -585,7 +451,6 @@ export function GlassSearch({
                 enterKeyHint="search"
                 className="relative h-full w-full bg-transparent font-medium outline-none placeholder:text-transparent"
               />
-              {/* The placeholder, drawn here: still while it fits, flowing without end (two copies, sliding by one) while it does not. */}
               {placeholder && (
                 <span aria-hidden className="pointer-events-none absolute inset-0 flex items-center overflow-hidden whitespace-pre text-current/50" style={flow && !query ? FLOW_MASK : undefined}>
                   <span ref={sizer} className="invisible absolute">
@@ -612,7 +477,6 @@ export function GlassSearch({
                 </span>
               )}
             </div>
-            {/* The best match's icon, at the field's end once the field has it back. */}
             {open && top && !melting && (
               <span key={top.key} aria-hidden className="grid size-6 shrink-0 place-items-center [&_svg]:size-5">
                 {top.item.icon ?? top.layer.icon}
@@ -620,7 +484,6 @@ export function GlassSearch({
             )}
           </div>
           <div ref={body}>
-            {/* The line under the field goes with the last letter: it fades, it does not wait for the glass to shut. */}
             {(open || leaving) && <div aria-hidden className={`mx-4 h-px bg-current/10 transition-opacity duration-200 ease-out ${open ? 'opacity-100' : 'opacity-0'}`} />}
             {(open || leaving) && shown.chips.length > 1 && (
               <div className="flex gap-1.5 overflow-x-auto px-3 pt-2.5 [scrollbar-width:none]">
@@ -648,7 +511,6 @@ export function GlassSearch({
                   </CommandItem>
                 ))}
             </CommandList>
-            {/* Shut over: the same rows as a picture, out of the keyboard's and the reader's way. */}
             {leaving && shown.rows.length > 0 && (
               <div aria-hidden className="max-h-[min(20rem,60vh)] overflow-hidden p-1.5">
                 {shown.rows.map((row, i) => (
@@ -663,9 +525,6 @@ export function GlassSearch({
             )}
           </div>
         </div>
-        {/* The layers, as droplets at the field's end. The glass draws them (they are the host's
-            `data-glass-drop` children) and tells each button where its droplet is: the button
-            rides with it, and its icon fades up, grows from its centre and clears as the droplet lands. */}
         {droplets.map((l, i) => (
           <button
             key={l.value}
@@ -678,7 +537,6 @@ export function GlassSearch({
             tabIndex={apart ? 0 : -1}
             onClick={() => pick(l.value)}
             style={{ right: (droplets.length - 1 - i) * (HEIGHT + GAP), translate: 'var(--glass-drop-x, 0px) 0', scale: 'var(--glass-drop-size, 1)' }}
-            // Without the glass nothing tells the button where it is: it is simply shown or not.
             className={`absolute top-0 grid size-12 cursor-pointer place-items-center rounded-full outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3291FF] [&_svg]:size-5 ${apart ? '' : 'pointer-events-none [[data-glass-host]:not([data-glass-ready])_&]:opacity-0'}`}
           >
             <span aria-hidden data-glass-fallback="" className="absolute inset-0 -z-10 rounded-full border border-black/10 bg-white/70 backdrop-blur-md dark:border-white/15 dark:bg-neutral-900/70" />

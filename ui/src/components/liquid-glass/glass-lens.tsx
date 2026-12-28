@@ -1,56 +1,20 @@
 'use client'
 
-// GlassLens — the sliding glass lens of a segmented control / tab bar. Bring your own
-// options (Radix Tabs, a radiogroup, anything) and put the lens first in the container:
-//
-//   <div role="radiogroup" data-glass-host className="relative isolate …">
-//     <GlassLens value={value} />
-//     {options.map(o => (
-//       <button role="radio" aria-checked={o === value} …>
-//         {o === value && <span data-glass-highlight className="absolute inset-0 rounded-full bg-white" />}
-//         <span className="relative z-20">{o}</span>
-//       </button>
-//     ))}
-//   </div>
-//
-// Contract: options carry role="radio" or role="tab"; the selected option contains the
-// flat highlight element marked `data-glass-highlight`. Its background colour is the
-// lens colour and its corners are the lens's corners: `rounded-full` travels as a pill,
-// `rounded-lg` as a rounded rectangle, and the corners grow with the lens as it swells.
-// When the selection changes the lens leaves the old highlight, swells into clear glass
-// that bends and magnifies the options it passes, then settles into the flat highlight
-// again. A label reads in the selected colour wherever the lens covers it and in its own
-// colour everywhere else: the colour is cut to the lens's shape, it does not fade. (Under
-// clear glass that holds only where the selected colour reads on the track at least as well
-// as the label's own; a dark label on a white pill over a dark track keeps its own.) Press and hold opens the glass where the press lands: on the selected option the
-// lens opens in place; on another, glass grows out of the press while the highlight fades,
-// and settles there when the press is let go (a quick click still travels). Drag it and
-// release to select. While the lens is visible the container carries:
-//   data-glass-moving     — hide the flat highlight:  [[data-glass-moving]_&]:opacity-0
-//   data-glass-traveling  — paint the selected label as unselected, so it reads under clear glass
-// Without WebGL2 or with reduced motion the highlight simply jumps. COPY VERBATIM. MIT.
-
 import { useEffect, useRef } from 'react'
 
 import { drawAround } from './dom-snapshot'
 import { GlassStyles } from './glass-layer'
 import { SPRINGS, clamp, getGlassEngine, lerp, stepSpring, surfaceColorOf, type GlassView, type Rgb, type Spring } from './engine'
 
-/** One option is designed 80 units tall; the optics are scaled to the slider's 120-unit lens. */
 const OPTION_UNITS = 80
 const OPTICS = (OPTION_UNITS * 1.35) / 120
-/** The lens swells while it travels: width +12 %, height +35 %. */
 const TRAVEL_W = 0.12
 const TRAVEL_H = 0.35
-/** A press on another option is held this long (ms) before glass appears under it; a quicker click sends the lens travelling. */
 const HOLD = 100
-/** The click that chooses comes right after the press is let go: this long (ms) without one, and the glass that appeared goes out. */
 const GRACE = 80
 
-/** An option's centre and size; `r` = its corner radius in px, null for a pill. */
 type Box = { x: number; y: number; w: number; h: number; r: number | null }
 
-/** The corner radius of `el` in px (`rounded-lg`, `50%`) on a w × h box. */
 function cornerOf(el: Element, w: number, h: number) {
   const v = getComputedStyle(el).borderTopLeftRadius
   return v.endsWith('%') ? (Math.min(w, h) * parseFloat(v)) / 100 : parseFloat(v) || 0
@@ -79,10 +43,6 @@ function drawSvg(ctx: CanvasRenderingContext2D, el: SVGSVGElement, color: string
 
 const visible = (c: string) => !!c && c !== 'transparent' && !/rgba\(.*,\s*0\)$/.test(c) && !/\/\s*0\)$/.test(c)
 
-/**
- * Paints the container into `back` (everything beneath the lens) and the labels into `front` in
- * the selected colour. `through` is the colour a label has beneath the clear lens.
- */
 function paintOptions(
   back: CanvasRenderingContext2D,
   front: CanvasRenderingContext2D,
@@ -96,7 +56,6 @@ function paintOptions(
   try {
     lang = Intl.getCanonicalLocales(document.documentElement.lang)[0]
   } catch {
-    // Not a language tag: the default locale's rules apply.
   }
   const walk = (el: Element) => {
     if (el instanceof HTMLCanvasElement || el.hasAttribute('data-glass-highlight')) return
@@ -135,7 +94,6 @@ function paintOptions(
         range.selectNodeContents(n)
         const m = range.getBoundingClientRect()
         if (m.width < 1) continue
-        // Labels are drawn as the page shows them (`uppercase` tabs).
         const raw = n.textContent.trim()
         const text = st.textTransform === 'uppercase' ? raw.toLocaleUpperCase(lang) : st.textTransform === 'lowercase' ? raw.toLocaleLowerCase(lang) : raw
         for (const [ctx, color] of [
@@ -157,9 +115,7 @@ function paintOptions(
 }
 
 export type GlassLensProps = {
-  /** The selected value (any change slides the lens). `null` = nothing selected. */
   value: string | number | null
-  /** Drag axis. Omit to follow `aria-orientation` / `data-orientation` on the container, or the options' layout. */
   orientation?: 'horizontal' | 'vertical'
   disabled?: boolean
 }
@@ -180,48 +136,36 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
     let active = false
     let vertical = false
     let pressed = false
-    /** The one pointer a press follows: a second finger on the options changes nothing. */
     let finger = -1
-    /** Whether the selection last changed by a key (an arrow): the lens is there at once then, as a key is pressed often. */
     let byKey = false
-    /** Drag coordinates along the container; after `appear()`, the cross-axis coordinate stays where the press landed. */
     let dragX: number | null = null
     let dragY: number | null = null
-    /** Glass that appeared under a press on another option, apart from the selection: nothing is chosen yet. */
     let apart = false
-    /** That glass going out again: the press ended and chose nothing. */
     let leaving = false
     let holdTimer = 0
     let graceTimer = 0
-    /** The selected highlight, faded out while the glass is apart from it. */
     let fade: Animation | null = null
     let color: Rgb = [0, 0, 0]
     let surface: Rgb = [1, 1, 1]
     let selectedColor = 'white'
-    /** The track the options sit on, as the clear lens shows it. */
     let track: Rgb = [1, 1, 1]
     const luminance = (c: readonly number[]) => {
       const [r, g, b] = c.map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
       return 0.2126 * r + 0.7152 * g + 0.0722 * b
     }
-    /** How well a colour reads on the track: its contrast with it, 1 to 21. */
     const reads = (css: string) => {
       const c = engine.resolveColor(css)
       const a = luminance([0, 1, 2].map((i) => lerp(track[i], c[i], c[3])))
       const b = luminance(track)
       return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
     }
-    // Beneath the clear lens a label takes the selected colour too, so the colour changes at the
-    // lens's edge. Not where the label would be lost on the track: there it keeps its own.
     const through = (own: string) => (reads(selectedColor) >= reads(own) ? selectedColor : own)
     const mx: Spring = { x: 0, v: 0 }
     const my: Spring = { x: 0, v: 0 }
     const mw: Spring = { x: 0, v: 0 }
     const mh: Spring = { x: 0, v: 0 }
-    /** Corner radius (px) of a rounded-rectangle lens; it travels with the size. */
     const mr: Spring = { x: 0, v: 0 }
     const press: Spring = { x: 0, v: 0 }
-    /** The size of glass that appears apart from the selection: it grows out of the press, 0 to 1. */
     const bud: Spring = { x: 1, v: 0 }
     const place = (b: Box) => {
       mx.x = b.x
@@ -315,19 +259,16 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
           const py = dragY ?? my.x
           const near = nearest(px, py, all)
           if (near && all.length) goal = clampGoal(px, py, all, near, target.r)
-        } else if (apart) goal = { x: mx.x, y: my.x, w: mw.x, h: mh.x, r: target.r } // Let go, it stays where it appeared.
+        } else if (apart) goal = { x: mx.x, y: my.x, w: mw.x, h: mh.x, r: target.r }
         const spring = dragging ? SPRINGS.drag : SPRINGS.slide
         const a = stepSpring(mx, goal.x, spring, dt)
         const b = stepSpring(my, goal.y, spring, dt)
         const c = stepSpring(mw, goal.w, spring, dt)
         const d = stepSpring(mh, goal.h, spring, dt)
         const f = goal.r !== null && stepSpring(mr, goal.r, spring, dt)
-        // The lens stays clear until it is within 6 % of an option's size along its axis from its target.
         const traveling = !dragging && Math.hypot(mx.x - goal.x, my.x - goal.y) > (vertical ? target.h : target.w) * 0.06
-        // A lens that arrives by itself is lit softly as it lands (the engine's rule, above GLOW).
         if (wasTraveling && !traveling && !pressed && !apart && !leaving) engine.light(view, { brief: true })
         wasTraveling = traveling
-        // Glass apart from the selection stays clear, on its way out too.
         const open = pressed || traveling || apart
         if (!open || leaving) delete root.dataset.glassTraveling
         else if ('glassMoving' in root.dataset) root.dataset.glassTraveling = ''
@@ -338,34 +279,27 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
           return false
         }
         const moving = a || b || c || d || e || f || g
-        // The lens has landed, and stays for as long as its light does: handed back to the flat
-        // highlight sooner, the rest of the light would go out in one frame.
         if (!moving && !pressed && !apart && !engine.lit(view)) stop()
         return moving
       },
       lens: () => {
         if (!active || !target) return null
-        // Glass that appears apart from the selection grows out of the press, whole and already
-        // clear: the open lens, scaled about its centre.
         const s = clamp(bud.x, 0, 1.15)
         if (s < 0.02) return null
         const p = clamp(press.x, -0.12, 1.15)
         const pc = clamp(press.x)
         const frost = 1 - pc
         const padX = 16
-        // Room for the larger of the lens and its target: it may travel between sizes.
         const tall = Math.max(target.h, mh.x)
         const padTop = Math.round(tall * 0.3 + 6)
         const padBottom = Math.round(tall * 1.1 + 8)
         const box = root.getBoundingClientRect()
-        // The optics follow the lens's own height, so they scale as it changes size.
         const unit = (mh.x / OPTION_UNITS) * s
         const swell = 1 + TRAVEL_H * p
         const hx = (mw.x / 2) * (1 + TRAVEL_W * p) * s
         const hy = (mh.x / 2) * swell * s
         const bevel = lerp(OPTION_UNITS * 0.42, 62 * OPTICS, pc)
         const pill = target.r === null
-        // The highlight's corners, growing with the glass; a pill stays a pill.
         const radius = pill ? 999 : Math.min(mr.x * swell * s, hx, hy)
         return {
           left: -padX,
@@ -379,8 +313,6 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
           hy,
           radius,
           bodyX: 0,
-          // Shading deeper than a square corner would meet in diagonal seams: the bevel stays
-          // within the corner, and the bend keeps the depth it has on a pill.
           bevel: pill ? bevel : Math.min(bevel, (radius / unit) * 1.2),
           band: pill ? undefined : bevel * 0.35,
           shadow: 0.12 * lerp(0.55, 1, pc),
@@ -408,7 +340,6 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
           },
           cursorLight: true,
           pointerLight: true,
-          // What the lens's rim mirrors while it travels (clear): the page around the options.
           reflection: {
             height: tall,
             paint: (around, reach) => {
@@ -425,7 +356,6 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
           screenY: box.top + my.x,
         }
       },
-      // The flat highlight hides only once the lens has drawn its first frame.
       drawn: () => {
         if (!active || 'glassMoving' in root.dataset) return
         root.dataset.glassMoving = ''
@@ -456,7 +386,6 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
       track = [lerp(s[0], t[0], t[3]), lerp(s[1], t[1], t[3]), lerp(s[2], t[2], t[3])]
       const st = getComputedStyle(el)
       if (!active) selectedColor = st.color
-      // The corners the highlight shows: its own, or its option's when the option clips it.
       let r = cornerOf(hl, b.width, b.height)
       if (st.overflowX !== 'visible' || st.overflowY !== 'visible') r = Math.max(r, cornerOf(el, b.width, b.height))
       const w = b.width
@@ -476,7 +405,6 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
         Math.abs(next.h - old.h) < 0.5 &&
         next.r === old.r
       if (same) return
-      // Glass that appeared under the press is the selection's lens from here on: it settles.
       if (apart) {
         apart = leaving = false
         clearTimeout(graceTimer)
@@ -496,14 +424,11 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
     syncRef.current = sync
     sync(false)
 
-    // Press, drag, release. The pointer is not captured: a tap still clicks the option.
     let downX = 0
     let downY = 0
     let moved = false
     const localX = (e: PointerEvent) => e.clientX - root.getBoundingClientRect().left
     const localY = (e: PointerEvent) => e.clientY - root.getBoundingClientRect().top
-    // Glass appears under a press held on another option: it grows out of the press, already
-    // clear, while the selected highlight fades. Nothing is chosen until the press is let go.
     const appear = () => {
       holdTimer = 0
       if (!pressed || active || !target || !view.visible) return
@@ -520,12 +445,10 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
       apart = active = true
       dragX = x
       dragY = y
-      // 140 ms: the highlight is gone, and on the way out back, before the glass has grown or gone.
       const hl = root.querySelector('[data-glass-highlight]')
       fade = hl?.animate([{ opacity: getComputedStyle(hl).opacity }, { opacity: 0 }], { duration: 140, easing: 'ease-out', fill: 'both' }) ?? null
       engine.wake()
     }
-    // The press chose nothing: the glass goes back into the point it grew from, and the highlight returns.
     const leave = () => {
       graceTimer = 0
       if (!apart || pressed) return
@@ -541,7 +464,6 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
       moved = true
       if (vertical) dragY = y
       else dragX = x
-      // Dragged before it was held long enough: the glass appears now.
       if (holdTimer) {
         clearTimeout(holdTimer)
         appear()
@@ -562,10 +484,8 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
         if (near && !near.el.querySelector('[data-glass-highlight]')) {
           near.el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 }))
           near.el.click()
-        } else apart = false // Dragged back over the selected option, the glass settles on it like any dragged lens.
+        } else apart = false
       }
-      // Let go where it appeared: the click that follows chooses the option. A press that is
-      // cancelled, or one no click follows, chooses nothing.
       if (apart) {
         if (e.type === 'pointercancel') leave()
         else graceTimer = window.setTimeout(leave, GRACE)
@@ -580,7 +500,6 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
       if (!option) return
       clearTimeout(holdTimer)
       clearTimeout(graceTimer)
-      // A new press ends glass that was on its way out.
       if (leaving) stop()
       syncOrientation()
       pressed = true
@@ -588,9 +507,6 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
       moved = false
       downX = localX(e)
       downY = localY(e)
-      // The glass opens where the press lands. On the selected option the lens opens in place,
-      // at once. On another, a quick click sends the lens travelling as ever; held (HOLD) or
-      // dragged, the press has glass appear under it.
       const other = !active && !option.querySelector('[data-glass-highlight]') && !option.matches(':disabled, [aria-disabled="true"], [data-disabled]')
       if (other) holdTimer = window.setTimeout(appear, HOLD)
       else start()

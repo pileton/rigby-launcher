@@ -1,4 +1,3 @@
-# Maintainer: pileton
 pkgname=rigby-launcher
 pkgver=1.0
 pkgrel=1
