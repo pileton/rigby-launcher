@@ -3,11 +3,6 @@ name: Build Packages
 on:
   release:
     types: [published]
-  workflow_dispatch:
-    inputs:
-      tag:
-        description: "Release tag to upload to (e.g. release_1.1)"
-        required: true
 
 permissions:
   contents: write
@@ -21,7 +16,7 @@ jobs:
       - name: Add release banner
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ github.event.inputs.tag || github.event.release.tag_name }}
+          TAG: ${{ github.event.release.tag_name }}
         run: |
           VERSION="${TAG#release}"
           VERSION="${VERSION#_}"
@@ -65,7 +60,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: dist\RigbyLauncher.exe
-          tag_name: ${{ github.event.inputs.tag || github.event.release.tag_name }}
+          tag_name: ${{ github.event.release.tag_name }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -76,7 +71,7 @@ jobs:
 
       - name: Build .deb
         env:
-          RELEASE_TAG: ${{ github.event.inputs.tag || github.event.release.tag_name }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
         run: |
           NAME="rigby-launcher"
           VERSION="${RELEASE_TAG#release}"
@@ -130,7 +125,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: rigby-launcher_*.deb
-          tag_name: ${{ github.event.inputs.tag || github.event.release.tag_name }}
+          tag_name: ${{ github.event.release.tag_name }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -147,7 +142,7 @@ jobs:
       - name: Determine version
         id: version
         env:
-          RELEASE_TAG: ${{ github.event.inputs.tag || github.event.release.tag_name }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
         run: |
           VERSION="${RELEASE_TAG#release}"
           VERSION="${VERSION#_}"
@@ -181,7 +176,7 @@ jobs:
           files: |
             rigby-launcher-${{ steps.version.outputs.version }}-*.pkg.tar.zst
             rigby-launcher-${{ steps.version.outputs.version }}.tar.gz
-          tag_name: ${{ github.event.inputs.tag || github.event.release.tag_name }}
+          tag_name: ${{ github.event.release.tag_name }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -193,7 +188,7 @@ jobs:
       - name: Determine version
         id: version
         env:
-          RELEASE_TAG: ${{ github.event.inputs.tag || github.event.release.tag_name }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
         run: |
           VERSION="${RELEASE_TAG#release}"
           VERSION="${VERSION#_}"
@@ -221,6 +216,6 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: rigby-launcher-*-x86_64.AppImage
-          tag_name: ${{ github.event.inputs.tag || github.event.release.tag_name }}
+          tag_name: ${{ github.event.release.tag_name }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
