@@ -41,7 +41,7 @@ jobs:
             printf '![Rigby Launcher v%s](%s)\n\n' "$VERSION" "$IMAGE_URL"
             printf '%s' "$BODY"
           } > "$RUNNER_TEMP/release-body.md"
-          gh release edit "$TAG" --body-file "$RUNNER_TEMP/release-body.md"
+          gh release edit "$TAG" --notes-file "$RUNNER_TEMP/release-body.md"
 
   windows:
     runs-on: windows-latest
