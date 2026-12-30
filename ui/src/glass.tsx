@@ -574,11 +574,20 @@ function GlassApp() {
         host.dispatchEvent(new Event('glass-measure'))
       })
     }
+    let waveTimer = 0
+    const wave = () => {
+      if (waveTimer) return
+      waveTimer = window.setTimeout(() => {
+        waveTimer = 0
+        if (!document.hidden) refresh()
+      }, 180)
+    }
     window.addEventListener('rigby-theme', refresh)
-    window.addEventListener('rigby-wave', refresh)
+    window.addEventListener('rigby-wave', wave)
     return () => {
+      window.clearTimeout(waveTimer)
       window.removeEventListener('rigby-theme', refresh)
-      window.removeEventListener('rigby-wave', refresh)
+      window.removeEventListener('rigby-wave', wave)
     }
   }, [])
 

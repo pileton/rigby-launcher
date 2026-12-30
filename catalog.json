@@ -110,6 +110,17 @@
   ],
   "changelog": [
     {
+      "version": "v1.1",
+      "date": "December 2026",
+      "items": [
+        "Reduced launcher RAM usage and improved UI performance",
+        "Fixed the black line while scrolling the version dropdown",
+        "Aligned BETA tags with their settings labels",
+        "Added automatic self-repair for broken or invalid settings",
+        "Auto-update now updates Rigby Launcher itself on Linux"
+      ]
+    },
+    {
       "version": "v1.0",
       "date": "December 2026",
       "items": [

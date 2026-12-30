@@ -63,7 +63,7 @@ EOS_PLATFORM_LABELS = {
 }
 
 LAUNCHER_REPO = "pileton/rigby-launcher"
-LAUNCHER_VERSION = "1.0"
+LAUNCHER_VERSION = "1.1"
 
 RELEASES = {
     "19.1s": "https://github.com/RBLXShadowScripts/AULStorageUnit/releases/download/19.1s/app.zip",
@@ -124,7 +124,7 @@ selected_version = SUPPORTED_GAME_VERSION
 latest_release_tag = None
 
 LAUNCHER_REPO = "pileton/rigby-launcher"
-LAUNCHER_VERSION = "1.0"
+LAUNCHER_VERSION = "1.1"
 BEPINEX_REPO = "BepInEx/BepInEx"
 USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.6 (KHTML, like Gecko) Chrome/120.0 Safari/537.6"
 
@@ -786,7 +786,16 @@ def _apply_catalog(data):
     for version in sorted(merged, key=_catalog_version_key, reverse=True):
         RELEASES[version] = merged[version]
     if selected_version not in RELEASES:
-        selected_version = next(iter(RELEASES), SUPPORTED_GAME_VERSION)
+        fallback = SUPPORTED_GAME_VERSION if SUPPORTED_GAME_VERSION in RELEASES else next(iter(RELEASES), SUPPORTED_GAME_VERSION)
+        changed = fallback != selected_version
+        selected_version = fallback
+        if "settings" in globals() and settings.get("selected_version") != fallback:
+            settings["selected_version"] = fallback
+            changed = True
+        if changed:
+            _note_repair(["unknown selected version reset to " + fallback])
+            if "settings" in globals():
+                save_settings(settings)
 
     MODS[:] = [dict(m) for m in BUILTIN_MODS]
     mods = data.get("mods", [])
@@ -939,8 +948,8 @@ SETTINGS_DEFAULTS = {
     "game_dir": "",
     "wine_prefix": os.path.join(HOME, ".wine-au"),
     "wine_binary": "wine",
-    "auto_download": True,
-
+    "auto_download": False,
+    "auto_update": True,
     "auto_launch": False,
     "beta_watchdog": False,
     "beta_terminate": False,
@@ -950,6 +959,8 @@ SETTINGS_DEFAULTS = {
     "launch_delay": 5,
     "fixer_custom_dir": "",
     "installed_version": "",
+    "installed_versions": [],
+    "primary_version": "",
     "fixer_done": False,
     "accounts": [],
     "epic": {},
@@ -958,29 +969,442 @@ SETTINGS_DEFAULTS = {
 }
 
 _SETTINGS_EXISTED = os.path.exists(SETTINGS_FILE)
+_SETTINGS_LOCK = threading.RLock()
+SETTINGS_REPAIRS = []
+_VERSION_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,29}$")
+
+
+def _note_repair(repairs):
+    if not repairs:
+        return
+    stamp = time.strftime("%H:%M:%S")
+    seen = set()
+    for msg in repairs:
+        if not msg or msg in seen:
+            continue
+        seen.add(msg)
+        SETTINGS_REPAIRS.append(stamp + " " + str(msg))
+        try:
+            log("self-repair: " + str(msg))
+        except Exception:
+            pass
+    del SETTINGS_REPAIRS[:-20]
+
+
+def _clean_text(value, default=""):
+    if not isinstance(value, str):
+        return default
+    value = value.strip().replace("\x00", "")
+    return value
+
+
+def _prepare_raw_settings(raw):
+    repairs = []
+    if not isinstance(raw, dict):
+        return None, ["settings file was not a JSON object; defaults restored"]
+    data = dict(raw)
+    accounts = data.get("accounts")
+    if accounts is not None:
+        if not isinstance(accounts, list):
+            data["accounts"] = []
+            repairs.append("accounts list was invalid; cleared")
+        else:
+            clean = []
+            for acc in accounts:
+                if not isinstance(acc, dict):
+                    repairs.append("invalid account entry removed")
+                    continue
+                row = dict(acc)
+                for key in ("id", "token", "username", "avatar_url"):
+                    if key in row and not isinstance(row[key], str):
+                        row[key] = ""
+                        repairs.append("account " + key + " had an invalid type; cleared")
+                clean.append(row)
+            data["accounts"] = clean
+    if "epic" in data and not isinstance(data.get("epic"), dict):
+        data["epic"] = {}
+        repairs.append("Epic account data was invalid; cleared")
+    return data, repairs
+
+
+def _sanitize_settings(raw):
+    repairs = []
+    if not isinstance(raw, dict):
+        raw = {}
+        repairs.append("settings data was invalid; defaults restored")
+    out = {}
+    game_dir = _clean_text(raw.get("game_dir"), "")
+    if game_dir:
+        expanded = os.path.expanduser(game_dir)
+        if not os.path.isdir(expanded) or not os.path.isfile(os.path.join(expanded, "Among Us.exe")):
+            game_dir = ""
+            repairs.append("game folder was missing or invalid; cleared")
+        elif expanded != game_dir:
+            game_dir = expanded
+            repairs.append("game folder path normalized")
+    out["game_dir"] = game_dir
+    wine_prefix = raw.get("wine_prefix", SETTINGS_DEFAULTS["wine_prefix"])
+    if not isinstance(wine_prefix, str) or "\x00" in wine_prefix:
+        wine_prefix = SETTINGS_DEFAULTS["wine_prefix"]
+        repairs.append("Wine prefix path was invalid; reset to default")
+    out["wine_prefix"] = wine_prefix.strip()
+    wine_binary = raw.get("wine_binary", "wine")
+    if not isinstance(wine_binary, str) or not wine_binary.strip() or "\x00" in wine_binary:
+        wine_binary = "wine"
+        repairs.append("Wine binary was invalid; reset to wine")
+    else:
+        wine_binary = wine_binary.strip()
+        if wine_binary != "wine":
+            expanded = os.path.expanduser(wine_binary)
+            if os.sep in expanded or (os.altsep and os.altsep in expanded):
+                if not (os.path.isfile(expanded) and os.access(expanded, os.X_OK)):
+                    wine_binary = "wine"
+                    repairs.append("configured Wine binary was not found; reset to wine")
+                else:
+                    wine_binary = expanded
+            elif not shutil.which(wine_binary):
+                wine_binary = "wine"
+                repairs.append("configured Wine binary was not found; reset to wine")
+    out["wine_binary"] = wine_binary
+    bool_keys = ("auto_download", "auto_update", "auto_launch", "beta_watchdog", "beta_terminate", "beta_limit_launcher", "fixer_done")
+    for key in bool_keys:
+        default = SETTINGS_DEFAULTS[key]
+        if key not in raw:
+            out[key] = default
+        elif isinstance(raw.get(key), bool):
+            out[key] = raw[key]
+        else:
+            out[key] = default
+            repairs.append(key.replace("_", " ") + " value was invalid; reset")
+    theme = raw.get("theme", "dark")
+    if not isinstance(theme, str):
+        theme = "dark"
+        repairs.append("theme was invalid; reset to dark")
+    else:
+        theme = theme.strip().lower()
+        if theme not in ("dark", "white", "red", "blue"):
+            theme = "dark"
+            repairs.append("unknown theme reset to dark")
+    out["theme"] = theme
+    bg_style = raw.get("bg_style", "gradient_waves")
+    if not isinstance(bg_style, str) or bg_style != "gradient_waves":
+        bg_style = "gradient_waves"
+        repairs.append("background style reset")
+    out["bg_style"] = bg_style
+    delay = raw.get("launch_delay", 5)
+    try:
+        if isinstance(delay, bool):
+            raise ValueError
+        delay = int(round(float(delay)))
+        if not (0 <= delay <= 30):
+            raise ValueError
+    except Exception:
+        delay = 5
+        repairs.append("launch delay was invalid; reset to 5")
+    out["launch_delay"] = delay
+    fixer_dir = _clean_text(raw.get("fixer_custom_dir"), "")
+    if fixer_dir and not os.path.isdir(os.path.expanduser(fixer_dir)):
+        fixer_dir = ""
+        repairs.append("custom token folder was missing; cleared")
+    out["fixer_custom_dir"] = fixer_dir
+    installed_version = raw.get("installed_version", "")
+    if not isinstance(installed_version, str):
+        installed_version = ""
+        repairs.append("installed game version was invalid; cleared")
+    else:
+        installed_version = installed_version.strip()
+        if installed_version and not _VERSION_RE.match(installed_version):
+            installed_version = ""
+            repairs.append("installed game version was invalid; cleared")
+    out["installed_version"] = installed_version
+    selected_version = raw.get("selected_version", SUPPORTED_GAME_VERSION)
+    if not isinstance(selected_version, str) or not _VERSION_RE.match(selected_version.strip()):
+        selected_version = SUPPORTED_GAME_VERSION
+        repairs.append("selected game version was invalid; reset to " + SUPPORTED_GAME_VERSION)
+    else:
+        selected_version = selected_version.strip()
+    out["selected_version"] = selected_version
+    installed_versions = raw.get("installed_versions", [])
+    clean_versions = []
+    if not isinstance(installed_versions, list):
+        installed_versions = []
+        repairs.append("installed versions list was invalid; cleared")
+    for item in installed_versions:
+        if isinstance(item, str) and _VERSION_RE.match(item.strip()):
+            value = item.strip()
+            if value not in clean_versions:
+                clean_versions.append(value)
+        else:
+            repairs.append("invalid installed version entry removed")
+    out["installed_versions"] = clean_versions
+    primary = raw.get("primary_version", "")
+    if not isinstance(primary, str) or (primary.strip() and not _VERSION_RE.match(primary.strip())):
+        primary = ""
+        repairs.append("primary game version was invalid; cleared")
+    out["primary_version"] = primary.strip() if isinstance(primary, str) else ""
+    accounts = raw.get("accounts", [])
+    clean_accounts = []
+    seen_ids = set()
+    if not isinstance(accounts, list):
+        accounts = []
+        repairs.append("accounts list was invalid; cleared")
+    for acc in accounts:
+        if not isinstance(acc, dict):
+            repairs.append("invalid account entry removed")
+            continue
+        row = {k: v for k, v in acc.items() if isinstance(k, str) and (isinstance(v, (str, bool, int, float)) or v is None)}
+        for key in ("id", "token", "username", "avatar_url"):
+            if key in row and not isinstance(row[key], str):
+                row[key] = ""
+                repairs.append("account " + key + " had an invalid type; cleared")
+        aid = _clean_text(row.get("id"), "")
+        if not aid or aid in seen_ids:
+            aid = secure.account_id()
+            repairs.append("account id was missing or duplicated; regenerated")
+        row["id"] = aid
+        seen_ids.add(aid)
+        row["token"] = _clean_text(row.get("token"), "")
+        row["username"] = _clean_text(row.get("username"), "")
+        row["avatar_url"] = _clean_text(row.get("avatar_url"), "")
+        clean_accounts.append(row)
+    if len(clean_accounts) > 5:
+        clean_accounts = clean_accounts[:5]
+        repairs.append("extra saved accounts removed")
+    out["accounts"] = clean_accounts
+    epic = raw.get("epic", {})
+    if not isinstance(epic, dict):
+        epic = {}
+        repairs.append("Epic account data was invalid; cleared")
+    clean_epic = {k: v for k, v in epic.items() if isinstance(k, str) and (isinstance(v, (str, bool, int, float)) or v is None)}
+    for key in ("token", "name", "account_id", "avatar_url"):
+        if key in clean_epic and not isinstance(clean_epic[key], str):
+            clean_epic[key] = ""
+            repairs.append("Epic " + key + " had an invalid type; cleared")
+    out["epic"] = clean_epic
+    mods = raw.get("installed_mods", [])
+    clean_mods = []
+    seen_mods = set()
+    if not isinstance(mods, list):
+        mods = []
+        repairs.append("installed mods list was invalid; cleared")
+    for entry in mods:
+        if isinstance(entry, str):
+            entry = {"id": entry}
+        if not isinstance(entry, dict):
+            repairs.append("invalid installed mod entry removed")
+            continue
+        mid = _clean_text(entry.get("id"), "")
+        if not mid or not re.match(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$", mid) or mid in seen_mods:
+            repairs.append("invalid installed mod entry removed")
+            continue
+        meta = next((m for m in MODS if m.get("id") == mid), None)
+        name = entry.get("name") if isinstance(entry.get("name"), str) and entry.get("name").strip() else (meta.get("name") if meta else mid)
+        version = entry.get("version") if isinstance(entry.get("version"), (str, list)) else (meta.get("version") if meta else "")
+        if isinstance(version, list):
+            version = [v for v in version if isinstance(v, str)]
+        clean_mods.append({"id": mid, "name": name, "version": version})
+        seen_mods.add(mid)
+    out["installed_mods"] = clean_mods
+    return out, repairs
+
+
+def _backup_settings_file(tag):
+    try:
+        os.makedirs(DATA_DIR, exist_ok=True)
+        dest = SETTINGS_FILE + "." + tag + "-" + time.strftime("%Y%m%d-%H%M%S")
+        shutil.copy2(SETTINGS_FILE, dest)
+        os.chmod(dest, 0o600)
+        return dest
+    except Exception:
+        return ""
 
 
 def load_settings():
-    if os.path.exists(SETTINGS_FILE):
-        try:
-            with open(SETTINGS_FILE) as f:
-                settings = {**SETTINGS_DEFAULTS, **secure.from_disk(json.load(f))}
-                settings["bg_style"] = "gradient_waves"
-                return settings
-        except:
-            pass
-    return dict(SETTINGS_DEFAULTS)
+    if not os.path.exists(SETTINGS_FILE):
+        return dict(SETTINGS_DEFAULTS)
+    try:
+        with open(SETTINGS_FILE, encoding="utf-8") as f:
+            raw = json.load(f)
+    except Exception:
+        backup = _backup_settings_file("broken")
+        _note_repair(["settings file was corrupt; backup saved and defaults restored" if backup else "settings file was corrupt; defaults restored"])
+        clean = dict(SETTINGS_DEFAULTS)
+        save_settings(clean)
+        return clean
+    prepared, pre_repairs = _prepare_raw_settings(raw)
+    if prepared is None:
+        backup = _backup_settings_file("broken")
+        _note_repair(pre_repairs + (["backup saved"] if backup else []))
+        clean = dict(SETTINGS_DEFAULTS)
+        save_settings(clean)
+        return clean
+    token_lost = False
+    for acc in prepared.get("accounts", []):
+        if secure.is_encrypted(acc.get("token", "")):
+            token_lost = True
+            break
+    epic_raw = prepared.get("epic") or {}
+    if secure.is_encrypted(epic_raw.get("token", "")):
+        token_lost = True
+    try:
+        decrypted = secure.from_disk(prepared)
+    except Exception:
+        backup = _backup_settings_file("broken")
+        _note_repair(["settings tokens could not be read; backup saved and defaults restored"])
+        clean = dict(SETTINGS_DEFAULTS)
+        save_settings(clean)
+        return clean
+    if token_lost:
+        still_encrypted = False
+        for acc_raw, acc_dec in zip(prepared.get("accounts", []), decrypted.get("accounts", [])):
+            if secure.is_encrypted(acc_raw.get("token", "")) and not acc_dec.get("token"):
+                still_encrypted = True
+                break
+        if secure.is_encrypted(epic_raw.get("token", "")) and not (decrypted.get("epic") or {}).get("token"):
+            still_encrypted = True
+        if still_encrypted:
+            backup = _backup_settings_file("broken")
+            _note_repair(["a saved token could not be decrypted" + ("; encrypted backup saved" if backup else "")])
+    clean, repairs = _sanitize_settings(decrypted)
+    all_repairs = pre_repairs + repairs
+    if all_repairs:
+        _backup_settings_file("bak")
+        _note_repair(all_repairs)
+        save_settings(clean)
+    return clean
 
 
 def save_settings(settings):
-    os.makedirs(os.path.dirname(SETTINGS_FILE), exist_ok=True)
-    fd = os.open(SETTINGS_FILE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w") as f:
-        json.dump(secure.for_disk(settings), f, indent=2)
+    with _SETTINGS_LOCK:
+        os.makedirs(os.path.dirname(SETTINGS_FILE), exist_ok=True)
+        tmp = SETTINGS_FILE + ".tmp"
+        try:
+            fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                json.dump(secure.for_disk(settings), f, indent=2)
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(tmp, SETTINGS_FILE)
+            os.chmod(SETTINGS_FILE, 0o600)
+        except Exception as e:
+            try:
+                os.unlink(tmp)
+            except Exception:
+                pass
+            try:
+                log("settings: save failed: " + str(e)[:200])
+            except Exception:
+                pass
+
+
+def _repair_runtime_state():
+    repairs = []
+    changed = False
     try:
-        os.chmod(SETTINGS_FILE, 0o600)
+        os.makedirs(DATA_DIR, exist_ok=True)
+        for name in os.listdir(DATA_DIR):
+            if name.endswith((".tmp", ".part")):
+                path = os.path.join(DATA_DIR, name)
+                if os.path.isfile(path):
+                    try:
+                        os.remove(path)
+                        repairs.append("removed stale temp file " + name)
+                    except OSError:
+                        pass
     except Exception:
         pass
+    try:
+        if os.path.isdir(ICON_CACHE_DIR):
+            removed = 0
+            cutoff = time.time() - 7 * 86400
+            for name in os.listdir(ICON_CACHE_DIR):
+                path = os.path.join(ICON_CACHE_DIR, name)
+                if not os.path.isfile(path):
+                    continue
+                try:
+                    broken = name.endswith((".tmp", ".part")) or (name.endswith(".png") and os.path.getsize(path) == 0)
+                    stale = os.path.getmtime(path) < cutoff and name.endswith((".tmp", ".part"))
+                    if broken or stale:
+                        os.remove(path)
+                        removed += 1
+                except OSError:
+                    pass
+            if removed:
+                repairs.append("cleaned " + str(removed) + " broken icon cache file(s)")
+    except Exception:
+        pass
+    try:
+        tmpdir = tempfile.gettempdir()
+        for name in ("among-us-app.zip", "bepinex.zip"):
+            path = os.path.join(tmpdir, name)
+            if os.path.isfile(path):
+                try:
+                    os.remove(path)
+                    repairs.append("removed stale download cache " + name)
+                except OSError:
+                    pass
+    except Exception:
+        pass
+    prefix = settings.get("wine_prefix") or os.path.join(HOME, ".wine-au")
+    prefix = os.path.expanduser(str(prefix))
+    if os.path.exists(prefix) and not os.path.isdir(prefix):
+        if settings.get("wine_prefix"):
+            settings["wine_prefix"] = ""
+            changed = True
+        repairs.append("Wine prefix path was not a folder; reset to default")
+        prefix = os.path.join(HOME, ".wine-au")
+    if not os.path.isdir(prefix):
+        try:
+            os.makedirs(prefix, exist_ok=True)
+            repairs.append("created missing Wine prefix folder")
+        except Exception:
+            if settings.get("wine_prefix"):
+                settings["wine_prefix"] = ""
+                changed = True
+                repairs.append("Wine prefix could not be created; reset to default")
+    try:
+        game_dir = detect_game_dir()
+    except Exception:
+        game_dir = ""
+    if game_dir:
+        bdir = os.path.join(game_dir, "BepInEx")
+        plugins = os.path.join(bdir, "plugins")
+        if os.path.isdir(bdir) and not os.path.isdir(plugins):
+            try:
+                os.makedirs(plugins, exist_ok=True)
+                repairs.append("recreated missing BepInEx plugins folder")
+            except OSError:
+                pass
+        if os.path.isdir(plugins):
+            removed = 0
+            try:
+                for name in os.listdir(plugins):
+                    path = os.path.join(plugins, name)
+                    if not os.path.isfile(path):
+                        continue
+                    if name.endswith((".tmp", ".part")) or (name.lower().endswith(".dll") and os.path.getsize(path) == 0):
+                        try:
+                            os.remove(path)
+                            removed += 1
+                        except OSError:
+                            pass
+            except OSError:
+                pass
+            if removed:
+                repairs.append("removed " + str(removed) + " broken mod file(s)")
+        if os.path.isdir(bdir):
+            missing = [n for n in ("winhttp.dll", "doorstop_config.ini") if not os.path.exists(os.path.join(game_dir, n))]
+            marker = os.path.join(bdir, ".rigby_bepinex_version")
+            if missing and os.path.isfile(marker):
+                try:
+                    os.remove(marker)
+                    repairs.append("reset incomplete BepInEx install marker")
+                except OSError:
+                    pass
+    if repairs:
+        _note_repair(repairs)
+    if changed:
+        save_settings(settings)
 
 
 settings = load_settings()
@@ -1004,6 +1428,7 @@ else:
         pass
 
 selected_version = settings.get("selected_version") or selected_version
+
 
 _telemetry_lock = threading.Lock()
 _telemetry_pending = False
@@ -1838,6 +2263,7 @@ class APIHandler(BaseHTTPRequestHandler):
                 "catalog": {"loaded": catalog_status().get("loaded", False),
                             "source": catalog_status().get("source", "builtin")},
                 "telemetry_prompt": telemetry_pending(),
+                "repairs": list(SETTINGS_REPAIRS[-10:]),
             })
 
         elif path == "/api/versions":
@@ -1985,12 +2411,25 @@ class APIHandler(BaseHTTPRequestHandler):
 
         if parsed.path == "/api/settings":
             global settings
-            for k, v in data.items():
-                if k in SETTINGS_DEFAULTS:
-                    settings[k] = v
-            save_settings(settings)
+            incoming = data if isinstance(data, dict) else {}
+            with _SETTINGS_LOCK:
+                merged = dict(settings)
+                for k, v in incoming.items():
+                    if k not in SETTINGS_DEFAULTS:
+                        continue
+                    if k in ("game_dir", "wine_prefix", "wine_binary"):
+                        if not isinstance(v, str) or not v.strip():
+                            existing = settings.get(k)
+                            if isinstance(existing, str) and existing.strip():
+                                continue
+                    merged[k] = v
+                clean, repairs = _sanitize_settings(merged)
+                settings = clean
+                if repairs:
+                    _note_repair(repairs)
+                save_settings(settings)
             _notify_beta_watchdog()
-            self._send_json({"ok": True, "settings": secure.public_settings(settings)})
+            self._send_json({"ok": True, "settings": secure.public_settings(settings), "repairs": repairs})
 
         elif parsed.path == "/api/telemetry":
             self._send_json(submit_telemetry_choice(data.get("share_os") is True))
@@ -2658,6 +3097,9 @@ class APIHandler(BaseHTTPRequestHandler):
         markers = []
         if module_path == local_root or module_path.startswith(local_root + os.sep):
             markers.append(os.path.join(local_root, "VERSION"))
+        usr_root = "/usr/share/rigby-launcher"
+        if module_path == usr_root or module_path.startswith(usr_root + os.sep):
+            markers.append(os.path.join(usr_root, "VERSION"))
         if appdir:
             markers.append(os.path.join(appdir, "usr", "share", "rigby-launcher", "VERSION"))
         for marker in markers:
@@ -2680,12 +3122,23 @@ class APIHandler(BaseHTTPRequestHandler):
                 out = subprocess.run(["pacman", "-Q", "rigby-launcher"], capture_output=True, text=True, timeout=5)
                 if out.returncode == 0:
                     version = out.stdout.split()[-1]
+                else:
+                    version = LAUNCHER_VERSION + "-1"
             elif pkg == "deb" and shutil.which("dpkg-query"):
                 out = subprocess.run(["dpkg-query", "-W", "-f=${Version}", "rigby-launcher"], capture_output=True, text=True, timeout=5)
                 if out.returncode == 0 and out.stdout.strip():
                     version = out.stdout.strip()
         except Exception:
             pass
+        local_marker = os.path.join(local_root, "VERSION")
+        if local_marker not in markers:
+            try:
+                with open(local_marker, encoding="utf-8") as f:
+                    local_version = f.read().strip()
+                if local_version and self._version_key(local_version) > self._version_key(version):
+                    version = local_version
+            except Exception:
+                pass
         with _LAUNCHER_CACHE_LOCK:
             _LAUNCHER_INSTALLED_CACHE.update(pkg=pkg, at=now, version=version)
         return version
@@ -2799,6 +3252,7 @@ class APIHandler(BaseHTTPRequestHandler):
                     except Exception:
                         pass
                     return {"ok": False, "message": "AppImage update failed: " + str(e)[:200]}
+                _clear_launcher_cache()
                 return {"ok": True, "message": f"Updated to {info.get('latest_version')}. Restart Rigby Launcher to use the new build.", "version": info.get("latest_version")}
             if info["pkg_type"] == "arch":
                 rc = subprocess.run(["tar", "-xf", tmp.name, "-C", staging], capture_output=True, text=True, timeout=180)
@@ -2807,7 +3261,7 @@ class APIHandler(BaseHTTPRequestHandler):
                     return {"ok": False, "message": "dpkg-deb is not installed; cannot extract the .deb. Install dpkg-deb or run: sudo dpkg -i <file>.deb"}
                 rc = subprocess.run(["dpkg-deb", "-x", tmp.name, staging], capture_output=True, text=True, timeout=180)
             else:
-                return {"ok": True, "message": "Download the Windows .exe from the GitHub releases and install it manually."}
+                return {"ok": False, "manual": True, "message": "Automatic update is not supported on Windows. Download and run the latest RigbyLauncher.exe from GitHub Releases."}
             if rc.returncode != 0:
                 return {"ok": False, "message": "Extraction failed: " + (rc.stderr or rc.stdout or "unknown error").strip()[:300]}
             src_usr = os.path.join(staging, "usr")
@@ -2818,8 +3272,18 @@ class APIHandler(BaseHTTPRequestHandler):
                 binp = os.path.join("/usr", "bin", "rigby-launcher")
                 if os.path.exists(binp):
                     os.chmod(binp, 0o755)
+                if info.get("latest_version"):
+                    try:
+                        marker_dir = "/usr/share/rigby-launcher"
+                        os.makedirs(marker_dir, exist_ok=True)
+                        with open(os.path.join(marker_dir, "VERSION"), "w", encoding="utf-8") as f:
+                            f.write(str(info.get("latest_version")).strip() + "\n")
+                    except OSError:
+                        pass
+                _clear_launcher_cache()
                 return {"ok": True, "message": f"Updated to {info.get('latest_version')}. Restart Rigby Launcher to use the new build.", "version": info.get("latest_version")}
             self._install_local_launcher(src_usr, info.get("latest_version"))
+            _clear_launcher_cache()
             return {"ok": True, "message": f"Updated to {info.get('latest_version')}. Restart Rigby Launcher to use the new build.", "version": info.get("latest_version")}
         except Exception as e:
             return {"ok": False, "message": f"Update failed: {e}"}
@@ -3116,3 +3580,4 @@ def log(msg):
         pass
 
 os.makedirs(DATA_DIR, exist_ok=True)
+_repair_runtime_state()

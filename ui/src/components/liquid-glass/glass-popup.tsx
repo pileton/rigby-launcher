@@ -78,6 +78,8 @@ const CSS = `
 ${TEMPO_CSS}
 ${[...RIDE, '--glass-list-lit'].map((name) => `@property ${name}{syntax:'*';inherits:false}`).join('\n')}
 [data-glass-popup]{isolation:isolate;overflow:visible!important;background:transparent}
+[data-glass-popup],[data-glass-popup] *{scrollbar-width:none!important;-ms-overflow-style:none}
+[data-glass-popup] *::-webkit-scrollbar{display:none!important;width:0!important;height:0!important;background:transparent!important}
 [data-glass-popup][data-glass-off]{background:rgb(255 255 255 / .86);border:1px solid rgb(0 0 0 / .1);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
 :is(.dark,[data-theme=dark]) [data-glass-popup][data-glass-off]{background:rgb(23 23 23 / .86);border-color:rgb(255 255 255 / .14)}
 [data-glass-popup]:not([data-glass-off]) :is([role=listbox],[role=menu],[data-glass-list]){opacity:var(--glass-out,0)}
@@ -1120,6 +1122,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     }
     el.addEventListener('glass-measure', onMeasure)
     const onScroll = (ev: Event) => {
+      if (ev.target instanceof Element && ev.target.closest('[data-glass-popup]')) return
       if (!(ev.target instanceof Element)) for (const p of [...pages, panelPage]) if (p) p.scrolled = true
       if (triggerView) triggerView.repaint = true
       if (panelView) panelView.repaint = true
@@ -1145,11 +1148,18 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       pressed = hovered = false
       e.remove(view)
       ctx.clearRect(0, 0, canvas.width, canvas.height)
+      canvas.width = 0
+      canvas.height = 0
       io.disconnect()
       ro.disconnect()
       el.removeEventListener('glass-measure', onMeasure)
       removeEventListener('scroll', onScroll, { capture: true })
-      for (const p of pages) clearTimeout(p.timer)
+      for (const p of pages) {
+        clearTimeout(p.timer)
+        p.canvas.width = 0
+        p.canvas.height = 0
+        p.ctx = null
+      }
       delete el.dataset.glassReady
       delete el.dataset.glassTone
       triggerView = null
@@ -1277,12 +1287,17 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       el.removeEventListener('pointerdown', onPick)
       el.removeEventListener('keydown', onKey)
       ctx.clearRect(0, 0, canvas.width, canvas.height)
+      canvas.width = 0
+      canvas.height = 0
       mo.disconnect()
       ro.disconnect()
       io.disconnect()
       delete el.dataset.glassTone
       panelView = null
       clearTimeout(page.timer)
+      page.canvas.width = 0
+      page.canvas.height = 0
+      page.ctx = null
       panelPage = null
       panelDrawn = false
       content = null

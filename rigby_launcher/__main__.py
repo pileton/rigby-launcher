@@ -9,6 +9,8 @@ from urllib.parse import urlparse
 
 from rigby_launcher.server import APIHandler, DATA_DIR, _prefetch_icons, ensure_catalog, init_telemetry
 
+os.environ.setdefault("WEBKIT_DISABLE_DMABUF_RENDERER", "1")
+
 try:
     import gi
     gi.require_version("Gtk", "3.0")
@@ -133,6 +135,20 @@ def main():
             webview.load_uri(f"http://{BIND_HOST}:{port}")
             settings = webview.get_settings()
             settings.set_enable_developer_extras(False)
+            for name, value in (
+                ("enable-page-cache", False),
+                ("enable-media", False),
+                ("enable-webrtc", False),
+                ("enable-mediasource", False),
+                ("enable-encrypted-media", False),
+                ("enable-media-stream", False),
+                ("enable-offline-web-application-cache", False),
+                ("enable-dns-prefetching", False),
+            ):
+                try:
+                    settings.set_property(name, value)
+                except Exception:
+                    pass
             win.add(webview)
 
             win.connect("destroy", lambda w: Gtk.main_quit())

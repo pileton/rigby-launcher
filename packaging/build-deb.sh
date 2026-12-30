@@ -2,7 +2,7 @@
 set -e
 
 NAME="rigby-launcher"
-VERSION="1.0"
+VERSION="1.1"
 ROOT="$(dirname "$(dirname "$(readlink -f "$0")")")"
 BUILD="$ROOT/packaging/deb-build"
 mkdir -p "$BUILD/DEBIAN"
@@ -22,7 +22,7 @@ Depends: python3 (>= 3.8), python3-gi, python3-gi-cairo, gir1.2-webkit2-4.1, pyt
 Maintainer: pileton
 Description: Rigby Launcher
  Rigby Launcher - a launcher for Among Us with game version
- management, auto-download, and itch.io login fixer.
+ management, automatic downloads, and Epic Games login fixer.
 EOF
 
 cat > "$BUILD/usr/bin/rigby-launcher" <<'EOF'

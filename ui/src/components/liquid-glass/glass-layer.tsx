@@ -917,6 +917,7 @@ export function GlassLayer({
     })
     const onScroll = (e: Event) => {
       const box = e.target instanceof Element ? e.target : null
+      if (box && box.closest('[data-glass-popup]')) return
       if (!box) page.scrolled = true
       else if (box.contains(host)) page.stale = true
       else {
@@ -934,6 +935,11 @@ export function GlassLayer({
       engine.remove(view)
       clearTimeout(page.timer)
       ctx.clearRect(0, 0, canvas.width, canvas.height)
+      canvas.width = 0
+      canvas.height = 0
+      page.canvas.width = 0
+      page.canvas.height = 0
+      page.ctx = null
       io.disconnect()
       ro.disconnect()
       host.removeEventListener('glass-measure', onMeasure)

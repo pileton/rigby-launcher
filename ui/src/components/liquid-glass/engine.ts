@@ -1088,7 +1088,7 @@ function createEngine(): GlassEngine | null {
   if (!back.ctx || !front.ctx) return null
   type Layer = ReturnType<typeof layer>
   type Layers = { back: Layer; front: Layer | null; used: number }
-  const LAYER_SIZES = 12
+  const LAYER_SIZES = 4
   const layersOf = new Map<string, Layers>()
   let layerUse = 0
   const sized = (w: number, h: number) => {
@@ -1747,7 +1747,7 @@ function createEngine(): GlassEngine | null {
       st.width = `${m.width}px`
       st.height = `${m.height}px`
     }
-    const dpr = Math.min(window.devicePixelRatio || 1, 2)
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5)
     const devW = Math.max(2, Math.round(m.width * dpr))
     const devH = Math.max(2, Math.round(m.height * dpr))
     if (v.canvas.width !== devW || v.canvas.height !== devH) {
@@ -2246,7 +2246,7 @@ function createEngine(): GlassEngine | null {
     'scroll',
     (e) => {
       const box = e.target instanceof Element ? e.target : null
-      if (!box || !mirrored.size) return
+      if (!box || !mirrored.size || box.closest('[data-glass-popup]')) return
       if (!scrolling.boxes.has(box)) {
         scrolling.boxes.add(box)
         let b: DOMRect | undefined

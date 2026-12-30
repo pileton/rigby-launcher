@@ -1,29 +1,29 @@
 # Rigby Launcher
 
-Rigby Launcher a native launcher for Among Us on Linux (with Windows support, but no MacOS support!). it is very lightweight launcher, uses almost no ram (unlike electron) and it is supported on many distros! . it Features game version management, automatic downloads, Epic games login fixer, and a Liquid glass UI with WebGL-animated background.
+Rigby Launcher is a lightweight native launcher for Among Us on Linux and Windows (macOS is not supported). It uses very little RAM, works on many Linux distros, and includes game version management, automatic downloads, an Epic Games login fixer, and a Liquid Glass UI with an animated WebGL background.
 
-credits go to jogamerforges2021, without him this launcher wouldnt be possible
+Credits go to jogamerforgames2021. Without him, this launcher would not be possible.
 
-also join our Discord server 
+Join our Discord server:
 
 [![Discord](https://invidget.switchblade.xyz/MPzuWvg2BT?theme=dark)](https://discord.gg/MPzuWvg2BT)
 
 [![Get it on Orion Store](https://raw.githubusercontent.com/RookieEnough/Orion-Store/refs/heads/main/assets/orion-badge.png)](https://rookieenough.github.io/Orion-Data/redirect.html?id=rigby-launcher&icon=https%3A%2F%2Fcdn.discordapp.com%2Fattachments%2F1401987157517930637%2F1555864409253879858%2Fcdfa751e-5ca7-4717-8c25-107442b991a6.png%3Fbackend%3Db2%26ex%3D6ad72b25%26is%3D6ad5d9a5%26hm%3D357d97b470e5a1b32791c4913a3849dc46dd324496ab2b6115335c3ed2f23ef0%26)
 
-![Rigby Launcher](2.png)
+![Rigby Launcher](rigby_launcher_v1_1.png)
 
 ## Features
 
 - Download and manage multiple Among Us versions (no longer supported unless you actually own the game on itch.io)
 - One-click Epic games authorization
 - Multi Epic accounts
-- Auto-update to latest releases
+- Auto-update Rigby Launcher on Linux
 - Auto-launch game on startup
 - Easy updating
 - Built-in mod manager
 - Fast launcher updates
-- Native linux support (mac not supported!)
-- Better launcher perfomance than others!
+- Native Linux support (macOS is not supported)
+- Lightweight launcher performance
 - Custom Wine prefix/binary support
 - Dark, Red, Blue and white themes
 - Liquid glass UI with animated WebGL wave background
@@ -51,7 +51,7 @@ fails, the last cached catalog is used, then the built-ins.
 - `versions`: add a version link, e.g. `"20I": "https://.../app.zip"`.
 - `mods`: add a mod object with `id`, `name`, `version` (array), `categories`,
   `description`, `image`, `url`, and optional `bepinex` links.
-- `changelog`: add `{"version": "v1.0", "date": "Month 2026", "items": [...]}`.
+- `changelog`: add `{"version": "v1.1", "date": "Month 2026", "items": [...]}`.
   Newest entries are shown first.
 
 `catalog.json` includes a `_help` field with the same notes. For local testing,
@@ -74,25 +74,25 @@ makepkg -si
 > On a Wayland-only session `makepkg -si` can fail because WebKit2GTK needs an X
 > display at build time. Install `xwayland` (or use an X11 session) and make sure
 > `base-devel`, `webkit2gtk-4.1` and `gtk3` are installed first. A pre-built
-> `rigby-launcher-1.0-1-any.pkg.tar.zst` is also published if building fails.
+> `rigby-launcher-1.1-1-any.pkg.tar.zst` is also published if building fails.
 
 #### Debian/Ubuntu (.deb)
 
 ```bash
-sudo dpkg -i rigby-launcher_1.0_all.deb
+sudo dpkg -i rigby-launcher_1.1_all.deb
 sudo apt install -f
 ```
 
 #### AppImage
 
 ```bash
-chmod +x rigby-launcher-1.0-x86_64.AppImage
-./rigby-launcher-1.0-x86_64.AppImage
+chmod +x rigby-launcher-1.1-x86_64.AppImage
+./rigby-launcher-1.1-x86_64.AppImage
 ```
 
 The AppImage uses the system `python3`, PyGObject, WebKit2GTK 4.1, `requests`,
 and Wine. If FUSE is unavailable, run it with
-`./rigby-launcher-1.0-x86_64.AppImage --appimage-extract-and-run`.
+`./rigby-launcher-1.1-x86_64.AppImage --appimage-extract-and-run`.
 
 #### Manual (pip)
 
@@ -117,14 +117,14 @@ Or download the pre-built executable from Releases.
 Epic games tokens are **encrypted at rest** in `settings.json` with authenticated
 encryption (AES-GCM, with a pure-stdlib fallback). The key is kept in a separate
 `0600` file under the launcher data directory and is also mirrored to the OS
-keyring when one is available base64 is only used to write the ciphertext in
-JSON, it is not the encryption. Tokens are no longer included in the launcher's
+keyring when one is available. Base64 is only used to write the ciphertext in
+JSON; it is not the encryption. Tokens are no longer included in the launcher's
 local API responses, and account actions use opaque IDs instead of tokens.
 
 Among Us itself needs the token as plaintext in its AppData `itch` file, so the
 launcher still writes that one copy, with `0600` permissions. This protects
 against casual file inspection and config-scraping malware; it is **not** an OS
-sandbox a process running as your user that can read the key file could still
+sandbox. A process running as your user that can read the key file could still
 decrypt the stored tokens. Keep your account session private and remove accounts
 you no longer use.
 
@@ -149,8 +149,8 @@ The script bundles the Python package and icon, and uses `appimagetool` from
 ### Windows (PyInstaller)
 
 ```batch
-pip install pyinstaller pywebview
-pyinstaller --onefile --windowed --name RigbyLauncher rigby_launcher/__main__.py
+pip install pyinstaller pywebview requests
+pyinstaller --onefile --windowed --name RigbyLauncher --add-data "rigby_launcher;rigby_launcher" rigby_launcher/__main__.py
 ```
 
 ## Packaging

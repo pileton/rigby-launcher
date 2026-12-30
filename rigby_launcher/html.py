@@ -348,8 +348,9 @@ html, body {
   display: none; align-items: center; justify-content: center;
 }
 #fixer-overlay.open { display: flex; }
-.beta-tag { display: inline-flex; align-items: center; gap: 4px; color: #ef4444; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; margin-right: 6px; vertical-align: 1px; white-space: nowrap; }
-.beta-tag .icon-mask { width: 12px; height: 12px; flex-basis: 12px; }
+.beta-title { display: flex; align-items: center; gap: 6px; }
+.beta-tag { display: inline-flex; align-items: center; justify-content: center; gap: 3px; height: 17px; padding: 0 5px; border-radius: 5px; background: rgba(239, 68, 68, 0.12); color: #ef4444; font-size: 10.5px; font-weight: 600; letter-spacing: 0.04em; line-height: 1; white-space: nowrap; flex-shrink: 0; }
+.beta-tag .icon-mask { display: block; width: 11px; height: 11px; flex: 0 0 11px; }
 .beta-toggles {
   border-top: 1px solid var(--element-border);
   padding: 10px 0 0 10px;
@@ -462,7 +463,8 @@ html, body {
 .cl-item { font-size: 13px; color: var(--placeholder); margin-bottom: 6px; line-height: 1.5; }
 .cl-item::before { content: '\\2022'; color: var(--slider); display: inline-block; width: 16px; }
 
-::-webkit-scrollbar { width: 0; height: 0; background: transparent; }
+* { scrollbar-width: none; scrollbar-color: transparent transparent; }
+::-webkit-scrollbar { width: 0 !important; height: 0 !important; background: transparent !important; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: transparent; border-radius: 3px; }
 html { scrollbar-width: none; }
@@ -786,8 +788,8 @@ html { scrollbar-width: none; }
 
             <div class="config-inline" style="border-top:1px solid var(--element-border);padding-top:12px">
               <div>
-                <div style="font-size:14px;font-weight:500">Auto-update</div>
-                <div style="font-size:12px;color:var(--placeholder);margin-top:2px">Automatically download new versions</div>
+                <div style="font-size:14px;font-weight:500">Auto-update launcher</div>
+                <div style="font-size:12px;color:var(--placeholder);margin-top:2px">Automatically install new Rigby Launcher versions on Linux</div>
               </div>
               <label class="toggle"><input type="checkbox" id="set-auto-update" onchange="saveSettings()"><div class="toggle-track"></div></label>
               <span class="lg-switch" data-glass-skip="" id="lg-switch-set-auto-update"></span>
@@ -819,7 +821,7 @@ html { scrollbar-width: none; }
 
             <div class="config-inline" style="border-top:1px solid var(--element-border);padding-top:12px">
               <div>
-                <div style="font-size:14px;font-weight:500"><span class="beta-tag"><span class="icon-mask icon-triangle-alert" aria-hidden="true"></span>BETA</span>Resource watchdog</div>
+                <div class="beta-title" style="font-size:14px;font-weight:500"><span class="beta-tag"><span class="icon-mask icon-triangle-alert" aria-hidden="true"></span>BETA</span><span>Resource watchdog</span></div>
                 <div style="font-size:12px;color:var(--placeholder);margin-top:2px">Monitor game/launcher resources; may terminate the game or lower launcher priority on sustained high usage</div>
               </div>
               <label class="toggle"><input type="checkbox" id="set-beta-watchdog" onchange="toggleBetaWatchdog()"><div class="toggle-track"></div></label>
@@ -828,7 +830,7 @@ html { scrollbar-width: none; }
             <div class="beta-toggles collapsed" id="beta-toggles">
               <div class="config-inline" style="border-top:1px solid var(--element-border);padding-top:12px">
                 <div>
-                  <div style="font-size:14px;font-weight:500"><span class="beta-tag"><span class="icon-mask icon-triangle-alert" aria-hidden="true"></span>BETA</span>Terminate game on high resources</div>
+                  <div class="beta-title" style="font-size:14px;font-weight:500"><span class="beta-tag"><span class="icon-mask icon-triangle-alert" aria-hidden="true"></span>BETA</span><span>Terminate game on high resources</span></div>
                   <div style="font-size:12px;color:var(--placeholder);margin-top:2px">End the Among Us process when usage stays high</div>
                 </div>
                 <label class="toggle"><input type="checkbox" id="set-beta-terminate" onchange="toggleBetaTerminate(this)"><div class="toggle-track"></div></label>
@@ -836,7 +838,7 @@ html { scrollbar-width: none; }
               </div>
               <div class="config-inline" style="border-top:1px solid var(--element-border);padding-top:12px">
                 <div>
-                  <div style="font-size:14px;font-weight:500"><span class="beta-tag"><span class="icon-mask icon-triangle-alert" aria-hidden="true"></span>BETA</span>Limit launcher on high resources</div>
+                  <div class="beta-title" style="font-size:14px;font-weight:500"><span class="beta-tag"><span class="icon-mask icon-triangle-alert" aria-hidden="true"></span>BETA</span><span>Limit launcher on high resources</span></div>
                   <div style="font-size:12px;color:var(--placeholder);margin-top:2px">Lower launcher priority when usage stays high</div>
                 </div>
                 <label class="toggle"><input type="checkbox" id="set-beta-limit" onchange="saveSettings()"><div class="toggle-track"></div></label>
@@ -899,6 +901,15 @@ html { scrollbar-width: none; }
     </button>
     <div id="cl-title">Changelog</div>
     <div id="cl-entries">
+    <div class="cl-entry">
+      <div class="cl-ver">v1.1</div>
+      <div class="cl-date">December 2026</div>
+      <div class="cl-item">Reduced launcher RAM usage and improved UI performance</div>
+      <div class="cl-item">Fixed the black line while scrolling the version dropdown</div>
+      <div class="cl-item">Aligned BETA tags with their settings labels</div>
+      <div class="cl-item">Added automatic self-repair for broken or invalid settings</div>
+      <div class="cl-item">Auto-update now updates Rigby Launcher itself on Linux</div>
+    </div>
     <div class="cl-entry">
       <div class="cl-ver">v1.0</div>
       <div class="cl-date">December 2026</div>
@@ -1179,7 +1190,7 @@ const THEME_COLORS = {
 };
 
 const container = document.getElementById('waves');
-const WAVE_DPR = Math.min(window.devicePixelRatio || 1, 1) * 0.55;
+const WAVE_DPR = Math.min(window.devicePixelRatio || 1, 1) * 0.4;
 const renderer = new Renderer({ alpha: true, premultipliedAlpha: true, webgl2: false, preserveDrawingBuffer: true, antialias: false, depth: false, stencil: false, dpr: WAVE_DPR });
 const gl = renderer.gl;
 gl.clearColor(0, 0, 0, 0);
@@ -1187,7 +1198,7 @@ gl.clearColor(0, 0, 0, 0);
 let program;
 let paused = document.hidden || !document.hasFocus();
 let lastDraw = 0;
-const FRAME_MS = 40;
+const FRAME_MS = 66;
 let currentMouse = [0.5, 0.5];
 let targetMouse = [0.5, 0.5];
 
@@ -1221,7 +1232,7 @@ function uniformsFor(colors) {
     uSpeed: { value: 0.4 }, uAmplitude: { value: 2.5 }, uWaveScale: { value: 0.6 },
     uWaveRatio: { value: 0.9 }, uSwell: { value: 35.0 }, uTurbulence: { value: 20.0 },
     uTilt: { value: 1.11 }, uZoom: { value: 1.0 }, uHeight: { value: 5.5 },
-    uFogDepth: { value: 15.0 }, uSteps: { value: 28.0 }, uBrightness: { value: 1.0 },
+    uFogDepth: { value: 15.0 }, uSteps: { value: 22.0 }, uBrightness: { value: 1.0 },
     uOpacity: { value: 1.0 }, uGrain: { value: 1.0 }, uGrainIntensity: { value: 0.05 },
     uParallax: { value: 0.5 }, uEnableMouse: { value: true },
     uHorizonColor: { value: hexToVec3(colors[0]) }, uWaveColor: { value: hexToVec3(colors[1]) },
@@ -1297,6 +1308,7 @@ requestAnimationFrame(update);
 let state = {};
 let dlInterval = null;
 let settingsOpen = false;
+let settingsLoaded = false;
 let downloading = false;
 let launching = false;
 let fixerRunning = false;
@@ -1509,10 +1521,10 @@ document.querySelectorAll('.c-slider').forEach(sl => {
 
   sl.addEventListener('mousedown', e => { e.preventDefault(); setPct(pct(e.clientX)); dragging = true; });
   document.addEventListener('mousemove', e => { if (!dragging) return; const p = pct(e.clientX); setPct(p); });
-  document.addEventListener('mouseup', () => { dragging = false; saveSettings(); });
+  document.addEventListener('mouseup', () => { if (!dragging) return; dragging = false; saveSettings(); });
   sl.addEventListener('touchstart', e => { e.preventDefault(); setPct(pct(e.touches[0].clientX)); dragging = true; }, { passive: false });
   document.addEventListener('touchmove', e => { if (!dragging) return; const p = pct(e.touches[0].clientX); setPct(p); }, { passive: false });
-  document.addEventListener('touchend', () => { dragging = false; saveSettings(); });
+  document.addEventListener('touchend', () => { if (!dragging) return; dragging = false; saveSettings(); });
 });
 
 function setBtnState(mode) {
@@ -1831,9 +1843,6 @@ async function checkGameStatus(prefetched) {
     }
     if (state.latest_release && (state.versions || []).includes(state.latest_release) && state.latest_release !== state.installed_version) {
       $('update-badge').classList.add('show');
-      if (state.settings?.auto_download && !downloading) {
-        updateToLatest();
-      }
     } else {
       $('update-badge').classList.remove('show');
     }
@@ -2000,7 +2009,7 @@ async function refreshStatus() {
     $('set-game-dir').value = gd;
     $('set-wine-prefix').value = s.wine_prefix || '';
     $('set-wine-bin').value = s.wine_binary || 'wine';
-    $('set-auto-update').checked = s.auto_download === true;
+    $('set-auto-update').checked = s.auto_update === true;
     $('set-auto-launch').checked = s.auto_launch === true;
     refreshLaunchDelay();
     $('set-beta-watchdog').checked = s.beta_watchdog === true;
@@ -2032,6 +2041,7 @@ async function refreshStatus() {
       const ve = $('csl-delay-v');
       if (ve) ve.textContent = delay + 's';
     }
+    settingsLoaded = true;
     if (!downloading) { checkGameStatus(state); return; }
     loadAccts();
     window.dispatchEvent(new Event('rigby-sync'));
@@ -2052,7 +2062,7 @@ function buildSettingsPayload() {
     game_dir: $('set-game-dir').value,
     wine_prefix: $('set-wine-prefix').value,
     wine_binary: $('set-wine-bin').value,
-    auto_download: $('set-auto-update').checked,
+    auto_update: $('set-auto-update').checked,
     auto_launch: $('set-auto-launch').checked,
     beta_watchdog: $('set-beta-watchdog').checked,
     beta_terminate: $('set-beta-terminate').checked,
@@ -2062,29 +2072,37 @@ function buildSettingsPayload() {
   });
 }
 async function flushPendingSettings() {
-  const pending = localStorage.getItem('rigby-settings-pending');
+  const pending = localStorage.getItem('rigby-settings-pending-2');
+  try { localStorage.removeItem('rigby-settings-pending'); } catch(e) {}
   if (!pending) return;
   try {
     const r = await fetch('/api/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: pending });
-    if (r.ok) localStorage.removeItem('rigby-settings-pending');
+    if (r.ok) localStorage.removeItem('rigby-settings-pending-2');
   } catch(e) {}
   await new Promise(r => setTimeout(r, 120));
 }
 
 async function saveSettings() {
+  if (!settingsLoaded) return;
   const payload = buildSettingsPayload();
-  try { localStorage.setItem('rigby-settings-pending', payload); } catch(e) {}
+  try { localStorage.setItem('rigby-settings-pending-2', payload); } catch(e) {}
+  try {
+    const next = JSON.parse(payload);
+    if (state.settings) state.settings.auto_update = next.auto_update === true;
+  } catch(e) {}
   window.dispatchEvent(new Event('rigby-sync'));
-  if (navigator.sendBeacon) {
-    const blob = new Blob([payload], { type: 'application/json' });
-    if (navigator.sendBeacon('/api/settings', blob)) return;
-  }
-  try { await fetch('/api/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload }); } catch(e) {}
+  window.setTimeout(maybeAutoUpdateLauncher, 400);
+  try {
+    const r = await fetch('/api/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload, keepalive: true });
+    if (r.ok) {
+      try { localStorage.removeItem('rigby-settings-pending-2'); } catch(e) {}
+    }
+  } catch(e) {}
 }
 
 window.addEventListener('pagehide', function() {
   try {
-    if (!navigator.sendBeacon) return;
+    if (!settingsLoaded || !navigator.sendBeacon) return;
     const blob = new Blob([buildSettingsPayload()], { type: 'application/json' });
     navigator.sendBeacon('/api/settings', blob);
   } catch(e) {}
@@ -2270,9 +2288,19 @@ async function loadAccts(force) {
 }
 
 let launcherInfo = null;
+let launcherAutoTried = false;
+let launcherUpdating = false;
+
+function maybeAutoUpdateLauncher() {
+  if (launcherUpdating || launcherAutoTried || !launcherInfo?.available) return;
+  if (launcherInfo.pkg_type === 'exe') return;
+  if (state.settings?.auto_update !== true) return;
+  launcherAutoTried = true;
+  doLauncherUpdate(true);
+}
 
 async function checkLauncherUpdate(force) {
-  if (launcherInfo && !force) { renderLauncherInfo(); return; }
+  if (launcherInfo && !force) { renderLauncherInfo(); maybeAutoUpdateLauncher(); return; }
   try {
     const r = await fetch('/api/launcher/latest');
     launcherInfo = await r.json();
@@ -2280,6 +2308,7 @@ async function checkLauncherUpdate(force) {
     launcherInfo = null;
   }
   renderLauncherInfo();
+  maybeAutoUpdateLauncher();
 }
 
 function renderLauncherInfo() {
@@ -2301,33 +2330,59 @@ function renderLauncherInfo() {
 }
 
 function launcherUpdate() {
+  const desc = launcherInfo?.pkg_type === 'exe'
+    ? 'Download the newest RigbyLauncher.exe from GitHub Releases.'
+    : 'The newest Rigby Launcher build will be downloaded and reinstalled.';
   showDialog({
     title: 'Update Launcher ?',
-    desc: 'The newest Rigby Launcher build will be downloaded and reinstalled.',
-    yes: 'Update', no: 'Not now', variant: 'info',
+    desc: desc,
+    yes: launcherInfo?.pkg_type === 'exe' ? 'OK' : 'Update', no: launcherInfo?.pkg_type === 'exe' ? 'Close' : 'Not now', variant: 'info',
     onConfirm: doLauncherUpdate
   });
 }
 
-async function doLauncherUpdate() {
+async function doLauncherUpdate(auto) {
+  if (launcherUpdating) return;
+  launcherUpdating = true;
   showFixerOverlay('Updating Launcher', 'Downloading and installing the latest build', false);
   try {
     const r = await fetch('/api/launcher/update', { method: 'POST' });
     const d = await r.json();
     hideFixerOverlay();
     if (d.ok) {
+      launcherAutoTried = true;
       checkLauncherUpdate(true);
       showDialog({
         title: 'Launcher Updated',
         desc: d.message || 'Rigby Launcher was updated. Restart it to use the new build.',
         yes: 'Close', variant: 'info', tall: true
       });
+    } else if (d.manual) {
+      if (auto) {
+        const note = $('launcher-update-note');
+        if (note) { note.textContent = d.message || 'Download the latest build from GitHub Releases.'; note.style.color = 'var(--placeholder)'; }
+      } else {
+        showDialog({ title: 'Manual Update Needed', desc: d.message || 'Download the latest build from GitHub Releases.', yes: 'OK', variant: 'info', tall: true });
+      }
+    } else if (auto) {
+      const note = $('launcher-update-note');
+      if (note) {
+        note.textContent = 'Automatic update failed: ' + (d.message || 'Could not update the launcher.');
+        note.style.color = '#ef4444';
+      }
     } else {
       showDialog({ title: 'Update Failed', desc: d.message || 'Could not update the launcher.', yes: 'OK', variant: 'danger' });
     }
   } catch(e) {
     hideFixerOverlay();
-    showDialog({ title: 'Update Failed', desc: 'Could not update the launcher.', yes: 'OK', variant: 'danger' });
+    if (auto) {
+      const note = $('launcher-update-note');
+      if (note) { note.textContent = 'Automatic update failed. Check your connection and try again.'; note.style.color = '#ef4444'; }
+    } else {
+      showDialog({ title: 'Update Failed', desc: 'Could not update the launcher.', yes: 'OK', variant: 'danger' });
+    }
+  } finally {
+    launcherUpdating = false;
   }
 }
 
@@ -2507,7 +2562,7 @@ function modRemove(btn) {
 loadVersions();
 loadChangelog();
 setTimeout(function() { pollCatalog(0); }, 500);
-(async () => { await flushPendingSettings(); checkGameStatus(); checkLauncherUpdate(); })();
+(async () => { await flushPendingSettings(); await refreshStatus(); await checkLauncherUpdate(); })();
     loadAccts();
 </script>
 </body>

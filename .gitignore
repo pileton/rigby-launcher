@@ -10,6 +10,7 @@ build/
 packaging/appimage-build/
 
 *.tar.gz
+!rigby-launcher-*.tar.gz
 *.pkg.tar.zst
 pkg/
 src/rigby-launcher-*.tar

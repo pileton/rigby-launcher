@@ -2,17 +2,47 @@ name: Build Packages
 
 on:
   release:
-    types: [published, edited]
+    types: [published]
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag to upload to (e.g. release_1.0)"
+        description: "Release tag to upload to (e.g. release_1.1)"
         required: true
 
 permissions:
   contents: write
 
 jobs:
+  banner:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Add release banner
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.event.inputs.tag || github.event.release.tag_name }}
+        run: |
+          VERSION="${TAG#release}"
+          VERSION="${VERSION#_}"
+          VERSION="${VERSION#v}"
+          BANNER="rigby_launcher_v${VERSION//./_}.png"
+          if [ ! -f "$BANNER" ]; then
+            echo "No release banner $BANNER; skipping."
+            exit 0
+          fi
+          IMAGE_URL="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${TAG}/${BANNER}"
+          BODY="$(gh release view "$TAG" --json body --jq '.body // ""')"
+          if printf '%s' "$BODY" | grep -Fq "$IMAGE_URL"; then
+            echo "Release already has the banner."
+            exit 0
+          fi
+          {
+            printf '![Rigby Launcher v%s](%s)\n\n' "$VERSION" "$IMAGE_URL"
+            printf '%s' "$BODY"
+          } > "$RUNNER_TEMP/release-body.md"
+          gh release edit "$TAG" --body-file "$RUNNER_TEMP/release-body.md"
+
   windows:
     runs-on: windows-latest
     steps:
@@ -72,7 +102,7 @@ jobs:
           Maintainer: pileton
           Description: Rigby Launcher
            Rigby Launcher - a launcher for Among Us with game version
-           management, auto-download, and itch.io login fixer.
+           management, automatic downloads, and Epic Games login fixer.
           CONTROL
           cat > "$BUILD/usr/bin/$NAME" <<'SCRIPT'
           #!/bin/sh
@@ -100,6 +130,57 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: rigby-launcher_*.deb
+          tag_name: ${{ github.event.inputs.tag || github.event.release.tag_name }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  arch:
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:base-devel
+    steps:
+      - name: Install git
+        run: pacman -Syu --noconfirm git zstd
+
+      - uses: actions/checkout@v4
+
+      - name: Determine version
+        id: version
+        env:
+          RELEASE_TAG: ${{ github.event.inputs.tag || github.event.release.tag_name }}
+        run: |
+          VERSION="${RELEASE_TAG#release}"
+          VERSION="${VERSION#_}"
+          VERSION="${VERSION#v}"
+          if [ -z "$VERSION" ]; then
+            VERSION="$(sed -n 's/^__version__ = "\(.*\)".*/\1/p' rigby_launcher/__init__.py | tr -d '\r')"
+          fi
+          if [ -z "$VERSION" ]; then
+            echo "Could not determine version" >&2
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Build Arch package
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          SOURCE="rigby-launcher-${VERSION}.tar.gz"
+          if [ ! -f "$SOURCE" ]; then
+            echo "Missing source archive $SOURCE" >&2
+            exit 1
+          fi
+          id -u builder >/dev/null 2>&1 || useradd -m builder
+          chown -R builder:builder "$GITHUB_WORKSPACE"
+          su - builder -c "cd '$GITHUB_WORKSPACE' && PKGEXT='.pkg.tar.zst' makepkg -f --nodeps --noconfirm"
+
+      - name: Upload Arch package to Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            rigby-launcher-${{ steps.version.outputs.version }}-*.pkg.tar.zst
+            rigby-launcher-${{ steps.version.outputs.version }}.tar.gz
           tag_name: ${{ github.event.inputs.tag || github.event.release.tag_name }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

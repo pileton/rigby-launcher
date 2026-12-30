@@ -1,14 +1,14 @@
 pkgname=rigby-launcher
-pkgver=1.0
+pkgver=1.1
 pkgrel=1
-pkgdesc="Rigby Launcher — a native launcher for Among Us with game version management, auto-download, and epic games login fixer"
+pkgdesc="Rigby Launcher — a native launcher for Among Us with game version management, automatic downloads, and Epic Games login fixer"
 arch=('any')
 url="https://github.com/pileton/rigby-launcher"
 license=('custom: Rigby Launcher License')
 depends=('python>=3.8' 'python-gobject' 'webkit2gtk-4.1' 'python-requests' 'wine')
 makedepends=('python-setuptools')
 source=("$pkgname-$pkgver.tar.gz")
-sha256sums=('6431fac4a88781a897558c1b71528a3500cf51ef67357b3d2f9fb468da053bfd')
+sha256sums=('9edad9d403b6f7f44ea95e562d91e346b7e3dfd56257e7eba44529b861f42764')
 
 package() {
   cd "$srcdir/$pkgname-$pkgver"
